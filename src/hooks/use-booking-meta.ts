@@ -6,11 +6,7 @@ import { readBookingMeta, type ParkingBookingMeta } from '@/lib/booking-meta'
 
 // Bay and level live outside the reservation, under their own localStorage
 // key per booking. Reading them has to be deferred past the first render or
-// the client output disagrees with the server's — the same reason
-// use-parking-filters defers its own.
-//
-// Extracted from the bookings list once the parking screen's active-booking
-// banner needed the same values.
+// the client output disagrees with the server's.
 export function useBookingMeta(reservationId: string | undefined) {
 	const [meta, setMeta] = useState<ParkingBookingMeta | null>(null)
 

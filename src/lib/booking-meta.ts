@@ -1,8 +1,8 @@
 import { migrateLegacyKeys, PARKING_META_PREFIX } from './account-storage'
 
-// Bay/level chosen in the booking sheet. The Reservation model has no place
+// Bay/level chosen on the booking screen. The Reservation model has no place
 // for it, so it is kept alongside the reservation under its own key — this
-// is booking data, never favorites data. Written by the booking sheet and
+// is booking data, never favorites data. Written by the booking screen and
 // read by the Bron page, through this one helper rather than each side
 // reaching into localStorage itself.
 export type ParkingBookingMeta = {

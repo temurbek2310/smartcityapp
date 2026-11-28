@@ -10,6 +10,7 @@ const ZONES = ['Asia/Tashkent', 'UTC', 'America/New_York', 'Asia/Kolkata']
 const FILES = [
 	'src/lib/tashkent-time.test.ts',
 	'src/lib/parking-time.test.ts',
+	'src/lib/parking-booking.test.ts',
 	'src/lib/service-slots.test.ts',
 	'src/lib/bookings.test.ts',
 	'src/lib/booking-journey.test.ts',

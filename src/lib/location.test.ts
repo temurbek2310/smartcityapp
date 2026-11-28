@@ -329,7 +329,10 @@ describe('screens do not request location on open', () => {
 		// A request is only ever a handler; no effect may start one.
 		expect(page).not.toMatch(/useEffect\(\(\) => \{\s*(locate|requestLocation)\(\)/)
 		expect(page).not.toContain('useUserLocation')
-		expect(page).toContain('useLocation()')
+		// The map reads the shared location; Bronlarim no longer needs it, and
+		// must not start asking for it either.
+		if (screen === 'map') expect(page).toContain('useLocation()')
+		else expect(page).not.toContain('requestLocation')
 	})
 
 	// /home and /transport only forward to the map, which owns location.

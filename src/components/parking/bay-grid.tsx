@@ -38,11 +38,11 @@ export function BayGrid({
 						aria-pressed={selected}
 						onClick={() => onSelect?.(bay.id, bay.state)}
 						className={cn(
-							'h-[34px] rounded-lg border-[1.5px] font-mono text-[9px] font-black transition-colors',
+							'h-11 rounded-lg border-[1.5px] font-mono text-[11px] font-bold tabular transition-colors',
 							selected
-								? 'border-brand bg-brand text-white'
+								? 'border-accent bg-accent text-ink-inv'
 								: cn(tone.swatch, tone.text),
-							!pickable && !selected && 'cursor-not-allowed',
+							!pickable && !selected && 'cursor-not-allowed opacity-60',
 						)}
 					>
 						{bay.id}
@@ -57,9 +57,9 @@ export function BayGrid({
 			{row(bays.slice(0, half))}
 
 			<div className='my-2 flex items-center gap-2'>
-				<i className='h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-line-2)_0_8px,transparent_8px_16px)]' />
+				<i className='h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-hairline-strong)_0_8px,transparent_8px_16px)]' />
 				<span className='text-[11px] text-ink-3'>yo‘lak</span>
-				<i className='h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-line-2)_0_8px,transparent_8px_16px)]' />
+				<i className='h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-hairline-strong)_0_8px,transparent_8px_16px)]' />
 			</div>
 
 			{row(bays.slice(half))}

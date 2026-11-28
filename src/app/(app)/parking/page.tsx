@@ -1,397 +1,306 @@
 'use client'
 
-import {
-	ArrowUpDown,
-	CircleParking,
-	LocateFixed,
-	MapPin,
-	SlidersHorizontal,
-	Tag,
-} from 'lucide-react'
+import { ChevronRight, CircleParking } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
-import { ParkingMap } from '@/components/map/parking-map'
-import { SelectedParkingCard } from '@/components/map/selected-parking-card'
-import { ActiveBookingBanner } from '@/components/parking/active-booking-banner'
-import { OccupancyForecastCard } from '@/components/parking/occupancy-forecast-card'
-import { ParkingBookingSheet } from '@/components/parking/parking-booking-sheet'
-import { ParkingCard } from '@/components/parking/parking-card'
-import { ParkingFiltersSheet } from '@/components/parking/parking-filters-sheet'
-import { AppBar } from '@/components/ui/app-bar'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
-import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { Chip } from '@/components/ui/chip'
-import { EmptyState } from '@/components/ui/empty-state'
-import { HorizontalRail } from '@/components/ui/horizontal-rail'
-import { IconButton } from '@/components/ui/icon-button'
-import { SearchField } from '@/components/ui/search-field'
-import { SectionHeader } from '@/components/ui/section-header'
-import { Toast } from '@/components/ui/toast'
 import { useApp } from '@/context/app-context'
-import { PARKINGS } from '@/data/parkings'
-import { useDirections } from '@/hooks/use-directions'
-import { useToast } from '@/hooks/use-toast'
-import {
-	LOAD_BANDS,
-	PARKING_CHIPS,
-	PARKING_SORTS,
-	useParkingFilters,
-} from '@/hooks/use-parking-filters'
+import { getParking } from '@/data/parkings'
+import { useBookingMetaMap } from '@/hooks/use-booking-meta'
+import { useClock } from '@/hooks/use-clock'
 import { cn } from '@/lib/cn'
-import { liveAvailabilityAll } from '@/lib/live-availability'
-import { useRefreshSignal } from '@/components/ui/pull-to-refresh'
-import { LocationNotice } from '@/components/location/location-notice'
-import { useLocation } from '@/context/location-context'
-import { FALLBACK_CENTRE } from '@/lib/location'
-import { bookingRows, type BookingRowStatus } from '@/lib/bookings'
-import { isLiveReservation } from '@/lib/reservation'
+import {
+	formatCountdown,
+	formatDate,
+	formatDateTime,
+	formatTime,
+	formatUZS,
+} from '@/lib/format'
+import { reservationHref } from '@/lib/reservation'
+import { durationLabel } from '@/lib/service-slots'
+import type { Reservation } from '@/lib/types'
 
-const BOOKING_TONE: Record<BookingRowStatus, BadgeTone> = {
-	active: 'brand',
-	upcoming: 'info',
-	done: 'ok',
-	cancelled: 'gray',
+// Under this much time left the timer stops reading as calm.
+const LOW_TIME_MS = 15 * 60_000
+
+type Tone = 'ok' | 'warn' | 'danger' | 'neutral'
+
+const TONES: Record<Tone, string> = {
+	ok: 'bg-ok-soft text-ok',
+	warn: 'bg-warn-soft text-warn',
+	danger: 'bg-danger-soft text-danger',
+	neutral: 'bg-surface-2 text-ink-2',
 }
 
-export default function ParkingListPage() {
-	const router = useRouter()
-	const toast = useToast<string>()
-	const directions = useDirections()
-	const { reservations } = useApp()
-	// Shared with every screen; opening this one requests nothing.
-	const { position, status, requestLocation } = useLocation()
-
-	const [sortOpen, setSortOpen] = useState(false)
-	const [filtersOpen, setFiltersOpen] = useState(false)
-	const [bookingParkingId, setBookingParkingId] = useState<string | null>(null)
-	const [forecastId, setForecastId] = useState(PARKINGS[1]?.id ?? PARKINGS[0].id)
-	const [selectedId, setSelectedId] = useState<string | null>(null)
-	const [locateRevision, setLocateRevision] = useState(0)
-
-	// Pull-to-refresh moves these numbers. The jitter is a pure function of
-	// (id, tick), so a re-render never changes them — only an actual pull does.
-	const { tick } = useRefreshSignal()
-	const parkings = useMemo(() => liveAvailabilityAll(PARKINGS, tick), [tick])
-
-	// Without a fix the list is still ordered, from the city centre, but no
-	// distance is printed and nothing claims to be near the customer.
-	const filters = useParkingFilters(parkings, position ?? FALLBACK_CENTRE)
-	const { results } = filters
-
-	// The one booking worth pinning: whichever is live, or next to start.
-	const activeReservation = useMemo(
-		() =>
-			reservations
-				.filter(isLiveReservation)
-				.sort((a, b) => (a.status === 'active' ? -1 : b.status === 'active' ? 1 : 0))[0],
-		[reservations],
-	)
-
-	// «Bronlarim»: every reservation, live ones first. This is the only list of
-	// them, so it is also the way back to a past booking's receipt.
-	const myBookings = useMemo(() => bookingRows({ reservations }), [reservations])
-
-	// Only ever a parking the filters actually left on screen. Reading it back
-	// out of `results` is what stops a pin selected before a filter changed
-	// from carrying a stale card — and from offering «Band qilish» for a lot
-	// that is no longer among the results the customer is looking at.
-	const selectedParking = useMemo(
-		() => results.find(item => item.parking.id === selectedId)?.parking,
-		[results, selectedId],
-	)
-
-	// Map → list. Tapping a marker should not leave the customer scrolling the
-	// list to find what they just pressed; the card it corresponds to comes to
-	// them. Selecting from the list already has the parking on screen, so that
-	// direction deliberately does not scroll.
-	function selectFromMap(parkingId: string) {
-		setSelectedId(parkingId)
-		window.setTimeout(() => {
-			document
-				.getElementById(`parking-row-${parkingId}`)
-				?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-		}, 60)
-	}
-
-	const forecastParking =
-		PARKINGS.find(parking => parking.id === forecastId) ?? PARKINGS[0]
-	const sortLabel =
-		PARKING_SORTS.find(option => option.id === filters.sort)?.label ?? ''
-
+function Pill({ tone, children }: { tone: Tone; children: string }) {
 	return (
-		<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas pb-28 pt-5'>
-			<div className='mx-auto w-full max-w-md space-y-4'>
-				<div className='px-4'>
-					<AppBar
-						title='Parkinglar'
-						subtitle='Joy toping va band qiling'
-						onBack={() => router.back()}
-						action={
-							<IconButton
-								label='Filtrlar'
-								badge={filters.activeCount}
-								onClick={() => setFiltersOpen(true)}
-							>
-								<SlidersHorizontal className='size-[18px]' />
-							</IconButton>
-						}
-					/>
-				</div>
+		<span
+			className={cn(
+				'inline-flex h-6 shrink-0 items-center rounded-chip px-2.5 text-[12px] font-medium',
+				TONES[tone],
+			)}
+		>
+			{children}
+		</span>
+	)
+}
 
-				<div className='px-4'>
-					<SearchField
-						value={filters.query}
-						onValueChange={filters.setQuery}
-						placeholder='Parking nomi yoki manzil…'
-						aria-label='Parking qidirish'
-					/>
-				</div>
+function BayBadge({ bay, level }: { bay: string; level: number }) {
+	return (
+		<span className='inline-flex h-6 items-center gap-1.5 rounded-control bg-accent-soft px-2.5 text-[12px] font-medium text-accent tabular'>
+			<span className='font-mono font-bold'>{bay}</span>
+			<span>{level}-daraja</span>
+		</span>
+	)
+}
 
-				<div className='px-4'>
-					<div className='relative overflow-hidden rounded-card-lg shadow-card'>
-						<ParkingMap
-							parkings={results.map(item => item.parking)}
-							userLocation={position ?? undefined}
-							locateRevision={locateRevision}
-							selectedParkingId={selectedParking?.id}
-							onSelect={selectFromMap}
-							showPrices={filters.showPrices}
-							className='h-[246px]'
-						/>
+function SectionTitle({ children }: { children: string }) {
+	return (
+		<h2 className='px-1 pb-2 text-[13px] font-medium text-ink-2'>{children}</h2>
+	)
+}
 
-						<div className='pointer-events-none absolute left-2.5 top-2.5 flex flex-col gap-2'>
-							<IconButton
-								label='Joylashuvimni topish'
-								onClick={() => {
-									setLocateRevision(current => current + 1)
-									requestLocation()
-								}}
-								className='pointer-events-auto'
-							>
-								<LocateFixed
-									className={cn(
-										'size-[18px] text-ink-2',
-										status === 'loading' && 'citygo-refresh-spinner is-refreshing',
-									)}
-								/>
-							</IconButton>
-							<IconButton
-								label='Narxlarni ko‘rsatish'
-								onClick={() => filters.setShowPrices(!filters.showPrices)}
-								className={cn(
-									'pointer-events-auto',
-									filters.showPrices && 'bg-brand text-white',
-								)}
-							>
-								<Tag className='size-[18px]' />
-							</IconButton>
-						</div>
+export default function BookingsPage() {
+	const router = useRouter()
+	const { reservations } = useApp()
+	// Once a second: the hero is a live countdown. Null until the first tick, so
+	// the server and the first client paint agree.
+	const now = useClock(1000)
 
-						{/* Over the map rather than under it: the answer to "which
-						    pin is that" belongs where the customer is looking, and
-						    an overlay keeps the list below exactly as it was. It
-						    covers the lower strip only, so the map stays pannable. */}
-						{selectedParking && (
-							<SelectedParkingCard
-								parking={selectedParking}
-								onClose={() => setSelectedId(null)}
-								onBook={() => setBookingParkingId(selectedParking.id)}
-								className='absolute inset-x-2.5 bottom-2.5'
-							/>
-						)}
+	const { active, upcoming, history } = useMemo(() => {
+		const byStart = (a: Reservation, b: Reservation) =>
+			new Date(a.startAt).getTime() - new Date(b.startAt).getTime()
+		return {
+			active: reservations.filter(item => item.status === 'active'),
+			upcoming: reservations.filter(item => item.status === 'reserved').sort(byStart),
+			// The store keeps newest first, which is the order a history wants.
+			history: reservations.filter(
+				item => item.status === 'completed' || item.status === 'cancelled',
+			),
+		}
+	}, [reservations])
 
-						{results.length === 0 && (
-							<div className='absolute inset-0 grid place-items-center bg-white/85 px-6 text-center'>
-								<div>
-									<p className='text-[14px] font-bold text-ink'>
-										Hech narsa topilmadi
-									</p>
-									<Button
-										size='sm'
-										variant='primary'
-										className='mt-3'
-										onClick={filters.reset}
-									>
-										Filtrlarni tozalash
-									</Button>
-								</div>
-							</div>
-						)}
-					</div>
-				</div>
+	const meta = useBookingMetaMap(
+		[...active, ...upcoming].map(reservation => reservation.id),
+	)
 
-				<LocationNotice className='mx-4' />
+	if (reservations.length === 0) {
+		return (
+			<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-28 pt-5'>
+				<div className='mx-auto w-full max-w-md'>
+					<h1 className='text-[28px] font-bold tracking-tight text-ink'>Bronlarim</h1>
 
-				<HorizontalRail className='gap-2 px-4'>
-					{PARKING_CHIPS.map(chip => (
-						<Chip
-							key={chip.id}
-							active={filters.chip === chip.id}
-							onClick={() =>
-								filters.setChip(filters.chip === chip.id ? 'all' : chip.id)
-							}
+					<div className='mt-24 flex flex-col items-center text-center'>
+						<span className='grid size-16 place-items-center rounded-full bg-accent-soft text-accent'>
+							<CircleParking className='size-8' />
+						</span>
+						<h2 className='mt-5 text-[20px] font-semibold text-ink'>
+							Hozircha bronlar yo‘q
+						</h2>
+						<p className='mt-2 max-w-64 text-[14px] leading-5 text-ink-2'>
+							Xaritadan o‘zingizga qulay parkingni tanlang va joyni oldindan band qiling.
+						</p>
+						<Button
+							variant='primary'
+							size='lg'
+							className='mt-6'
+							onClick={() => router.push('/map')}
 						>
-							{chip.label}
-						</Chip>
-					))}
-				</HorizontalRail>
-
-				{/* The occupancy band, off the map and onto the list — it is the
-				    strongest filter here and belongs where the results are. */}
-				<HorizontalRail className='gap-2 px-4'>
-					{LOAD_BANDS.map(item => (
-						<Chip
-							key={item.id}
-							active={filters.band === item.id}
-							onClick={() =>
-								filters.setBand(filters.band === item.id ? 'all' : item.id)
-							}
-						>
-							<i className={cn('size-2 rounded-full', item.tone)} />
-							{item.label}
-						</Chip>
-					))}
-				</HorizontalRail>
-
-				{activeReservation && (
-					<div className='px-4'>
-						<ActiveBookingBanner
-							reservation={activeReservation}
-							onNotify={toast.show}
-						/>
+							Xaritadan parking topish
+						</Button>
 					</div>
-				)}
-
-				<div className='px-4'>
-					<SectionHeader
-						title={position ? 'Yaqin parkinglar' : 'Parkinglar'}
-						count={results.length}
-						action={
-							<span className='flex items-center gap-1'>
-								<ArrowUpDown className='size-3.5' /> {sortLabel}
-							</span>
-						}
-						onAction={() => setSortOpen(true)}
-					/>
-				</div>
-
-				<div className='space-y-3 px-4'>
-					{results.length ? (
-						results.map(({ parking, km }) => (
-							// The scroll target for a marker tap, and the other half of
-							// «which one did I pick» — the map highlights the pin, the
-							// list highlights the row.
-							<div key={parking.id} id={`parking-row-${parking.id}`} className='scroll-mt-4'>
-								<ParkingCard
-									parking={parking}
-									distance={position ? km : null}
-									selected={parking.id === selectedParking?.id}
-									onOpen={() => router.push(`/parking/${parking.id}`)}
-									onDirections={() =>
-										directions.open({ from: 'parking', parkingId: parking.id })
-									}
-									onBook={() => setBookingParkingId(parking.id)}
-								/>
-							</div>
-						))
-					) : (
-						<EmptyState
-							icon={CircleParking}
-							title='Parking topilmadi'
-							text='Filtrlarni yumshatib ko‘ring yoki boshqa manzilni qidiring.'
-							href='/map'
-							action='Bosh sahifa'
-						/>
-					)}
-				</div>
-
-				{/* the reference design's «Показать все на карте» — the list's way into the
-				    full map screen. */}
-				<div className='px-4'>
-					<Button variant='primary' block onClick={() => router.push('/map')}>
-						<MapPin className='size-[18px]' /> Hammasini xaritada ko‘rish
-					</Button>
-				</div>
-
-				{myBookings.length > 0 && (
-					<div className='space-y-3 px-4 pt-1'>
-						<SectionHeader title='Bronlarim' count={myBookings.length} />
-						{myBookings.map(row => (
-							<Link key={row.id} href={row.href} className='block'>
-								<Card>
-									<div className='flex items-center justify-between gap-2'>
-										<p className='truncate text-[14px] font-extrabold text-ink'>{row.title}</p>
-										<Badge tone={BOOKING_TONE[row.status]}>{row.statusLabel}</Badge>
-									</div>
-									<p className='mt-1 text-[12px] text-ink-3'>{row.whenLabel} · {row.subtitle}</p>
-									<p className='mt-1 flex justify-between text-[12px] text-ink-3'>
-										<span className='font-mono'>{row.codeLabel}: {row.code}</span>
-										<span className='font-bold text-ink'>{row.amountLabel}</span>
-									</p>
-								</Card>
-							</Link>
-						))}
-					</div>
-				)}
-
-				<div className='px-4 pt-1'>
-					<OccupancyForecastCard
-						parkings={PARKINGS}
-						selected={forecastParking}
-						onSelect={setForecastId}
-						onBook={setBookingParkingId}
-					/>
 				</div>
 			</div>
+		)
+	}
 
-			{sortOpen && (
-				<BottomSheet title='Saralash' onClose={() => setSortOpen(false)}>
-					<Card variant='bare'>
-						{PARKING_SORTS.map((option, index) => (
-							<button
-								key={option.id}
-								type='button'
-								onClick={() => {
-									filters.setSort(option.id)
-									setSortOpen(false)
-								}}
-								className={cn(
-									'flex w-full items-center justify-between px-3.5 py-3.5 text-left text-[14px]',
-									index > 0 && 'border-t border-line',
-									filters.sort === option.id
-										? 'font-bold text-brand'
-										: 'text-ink-2',
-								)}
-							>
-								{option.label}
-								{filters.sort === option.id && <span>✓</span>}
-							</button>
-						))}
-					</Card>
-				</BottomSheet>
-			)}
+	return (
+		<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-28 pt-5'>
+			<div className='mx-auto w-full max-w-md space-y-6'>
+				<h1 className='text-[28px] font-bold tracking-tight text-ink'>Bronlarim</h1>
 
-			{filtersOpen && (
-				<ParkingFiltersSheet
-					advanced={filters.advanced}
-					onChange={filters.setAdvanced}
-					onReset={filters.reset}
-					resultCount={results.length}
-					onClose={() => setFiltersOpen(false)}
-				/>
-			)}
+				{active.length > 0 && (
+					<section>
+						<SectionTitle>Aktiv sessiya</SectionTitle>
+						<div className='space-y-3'>
+							{active.map(reservation => {
+								const parking = getParking(reservation.parkingId)
+								const bay = meta[reservation.id]
+								const remaining =
+									now === null ? null : new Date(reservation.endAt).getTime() - now
+								const tone: Tone =
+									remaining === null
+										? 'ok'
+										: remaining <= 0
+											? 'danger'
+											: remaining < LOW_TIME_MS
+												? 'warn'
+												: 'ok'
 
-			<ParkingBookingSheet
-				parkingId={bookingParkingId}
-				onClose={() => setBookingParkingId(null)}
-				onNotify={toast.show}
-			/>
+								return (
+									<Card key={reservation.id} className='p-4'>
+										<div className='flex items-center justify-between gap-3'>
+											<Pill tone={tone}>
+												{tone === 'danger'
+													? 'Vaqt tugadi'
+													: tone === 'warn'
+														? 'Vaqt oz qoldi'
+														: 'Faol'}
+											</Pill>
+											{bay && <BayBadge bay={bay.bay} level={bay.level} />}
+										</div>
 
-			<Toast open={toast.open} message={toast.payload ?? ''} />
+										<p
+											className={cn(
+												'mt-4 text-[44px] font-bold leading-none tracking-tight tabular',
+												tone === 'danger'
+													? 'text-danger'
+													: tone === 'warn'
+														? 'text-warn'
+														: 'text-ink',
+											)}
+										>
+											{remaining === null ? '--:--' : formatCountdown(remaining)}
+										</p>
+										<p className='mt-1.5 text-[13px] text-ink-2 tabular'>
+											{remaining !== null && remaining <= 0
+												? 'Belgilangan vaqt o‘tdi'
+												: `${formatTime(reservation.endAt)} gacha`}
+										</p>
+
+										<p className='mt-4 truncate text-[17px] font-semibold text-ink'>
+											{parking?.name ?? 'Parking'}
+										</p>
+
+										<Button
+											variant='primary'
+											size='lg'
+											block
+											className='mt-4'
+											onClick={() => router.push(reservationHref(reservation))}
+										>
+											Taymerni ochish →
+										</Button>
+									</Card>
+								)
+							})}
+						</div>
+					</section>
+				)}
+
+				{upcoming.length > 0 && (
+					<section>
+						<SectionTitle>Kutilayotgan bronlar</SectionTitle>
+						<div className='space-y-3'>
+							{upcoming.map(reservation => {
+								const parking = getParking(reservation.parkingId)
+								const bay = meta[reservation.id]
+
+								return (
+									<Card key={reservation.id}>
+										<Link
+											href={reservationHref(reservation)}
+											className='-m-1 block rounded-control p-1'
+										>
+											<div className='flex items-start justify-between gap-3'>
+												<p className='min-w-0 truncate text-[17px] font-semibold text-ink'>
+													{parking?.name ?? 'Parking'}
+												</p>
+												{bay && <BayBadge bay={bay.bay} level={bay.level} />}
+											</div>
+											<p className='mt-1 text-[14px] text-ink-2 tabular'>
+												{formatDateTime(reservation.startAt)} –{' '}
+												{formatTime(reservation.endAt)}
+											</p>
+											<p className='mt-0.5 text-[13px] text-ink-3 tabular'>
+												{durationLabel(reservation.durationHours * 60)} ·{' '}
+												{formatUZS(reservation.estimatedTotal)}
+											</p>
+										</Link>
+
+										<div className='mt-3 grid grid-cols-2 gap-2'>
+											<Button
+												variant='primary'
+												onClick={() => router.push(reservationHref(reservation))}
+											>
+												Kirish / QR
+											</Button>
+											<Button
+												variant='secondary'
+												onClick={() =>
+													router.push(`/map?parkingId=${reservation.parkingId}`)
+												}
+											>
+												Marshrut
+											</Button>
+										</div>
+									</Card>
+								)
+							})}
+						</div>
+					</section>
+				)}
+
+				{history.length > 0 && (
+					<section>
+						<SectionTitle>Tarix va kvitansiyalar</SectionTitle>
+						<div className='divide-y divide-hairline overflow-hidden rounded-card border-[0.5px] border-hairline bg-surface'>
+							{history.map(reservation => {
+								const parking = getParking(reservation.parkingId)
+								const done = reservation.status === 'completed'
+
+								return (
+									<Link
+										key={reservation.id}
+										href={reservationHref(reservation)}
+										className='flex min-h-[64px] items-center gap-3 px-4 py-3'
+									>
+										<div className='min-w-0 flex-1'>
+											<p className='truncate text-[15px] font-medium text-ink'>
+												{parking?.name ?? 'Parking'}
+											</p>
+											<p className='mt-0.5 truncate text-[13px] text-ink-2 tabular'>
+												{formatDate(reservation.startAt)} ·{' '}
+												{durationLabel(reservation.durationHours * 60)}
+											</p>
+										</div>
+
+										<div className='flex shrink-0 flex-col items-end gap-1'>
+											<Pill tone={done ? 'ok' : 'neutral'}>
+												{done ? 'Tugagan' : 'Bekor qilingan'}
+											</Pill>
+											<span
+												className={cn(
+													'text-[13px] font-semibold tabular',
+													done ? 'text-ink' : 'text-ink-3 line-through',
+												)}
+											>
+												{formatUZS(
+													done
+														? (reservation.finalTotal ?? reservation.estimatedTotal)
+														: reservation.estimatedTotal,
+												)}
+											</span>
+										</div>
+
+										<ChevronRight className='size-4 shrink-0 text-ink-3' />
+									</Link>
+								)
+							})}
+						</div>
+					</section>
+				)}
+
+				<Link
+					href='/map'
+					className='flex min-h-11 items-center justify-center text-[15px] font-medium text-accent'
+				>
+					Barcha parkinglar xaritada →
+				</Link>
+			</div>
 		</div>
 	)
 }

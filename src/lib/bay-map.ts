@@ -26,15 +26,15 @@ export const BAY_STATES: Record<
 	BayState,
 	{ label: string; swatch: string; text: string }
 > = {
-	free: { label: 'Bo‘sh', swatch: 'bg-ok-bg border-ok', text: 'text-ok' },
-	busy: { label: 'Band', swatch: 'bg-card-2 border-line-2', text: 'text-ink-3' },
+	free: { label: 'Bo‘sh', swatch: 'bg-ok-soft border-ok', text: 'text-ok' },
+	busy: { label: 'Band', swatch: 'bg-surface-2 border-hairline', text: 'text-ink-3' },
 	ev: { label: 'EV quvvatlash', swatch: 'bg-info-bg border-info', text: 'text-info' },
 	accessible: {
 		label: 'Nogironlar uchun',
 		swatch: 'bg-brand-100 border-brand-600',
 		text: 'text-brand-600',
 	},
-	mine: { label: 'Sizning joyingiz', swatch: 'bg-brand-100 border-brand', text: 'text-brand' },
+	mine: { label: 'Sizning joyingiz', swatch: 'bg-accent-soft border-accent', text: 'text-accent' },
 }
 
 const COLUMNS = 6

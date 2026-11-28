@@ -226,14 +226,19 @@ describe('overlap', () => {
 	})
 })
 
-describe('the sheet', () => {
-	const source = readFileSync(
-		join(process.cwd(), 'src/components/parking/parking-booking-sheet.tsx'),
-		'utf8',
-	)
+// The booking form used to live in parking-booking-sheet.tsx. Its rules are
+// now in lib/parking-booking and the page that renders them, so the same
+// guard reads those instead.
+describe('the booking form', () => {
+	const sources = [
+		'src/lib/parking-booking.ts',
+		'src/app/(app)/parking/[id]/page.tsx',
+	].map(file => readFileSync(join(process.cwd(), file), 'utf8'))
 
 	it('builds no start on the device clock', () => {
-		expect(source).not.toMatch(/\.set(Hours|Minutes|Date|Seconds)\(/)
-		expect(source).not.toMatch(/\.get(Hours|Minutes|Date|Day|Month|FullYear)\(/)
+		for (const source of sources) {
+			expect(source).not.toMatch(/\.set(Hours|Minutes|Date|Seconds)\(/)
+			expect(source).not.toMatch(/\.get(Hours|Minutes|Date|Day|Month|FullYear)\(/)
+		}
 	})
 })
