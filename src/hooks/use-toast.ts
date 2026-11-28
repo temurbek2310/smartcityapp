@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-// City Goo's toast timing: TOAST_MS = 2200, and re-triggering restarts the
+// the reference design's toast timing: TOAST_MS = 2200, and re-triggering restarts the
 // window rather than inheriting the remainder of the previous one.
 const TOAST_MS = 2200
 

@@ -1,18 +1,15 @@
-import { getEvent } from '@/data/events'
 import { getParking } from '@/data/parkings'
 import { getPlace } from '@/data/places'
-import { getQueueOrg } from '@/data/queue-orgs'
 import { mapObjectKey } from '@/lib/map-objects'
 import { isTransportMode, type TransportMode } from '@/lib/transport'
-import type { SavedRoute } from '@/lib/types'
 
 // One navigation system for the whole app.
 //
-// Every «Yo‘nalish» in SmartCity — a lot, a café, a queue desk, a table
-// booking, a parking reservation — ends up here, turns whatever the customer
+// Every «Yo‘nalish» in SmartCity — a lot, a café, a parking reservation —
+// ends up here, turns whatever the customer
 // was looking at into a single destination id, and opens the one route
 // screen with it. Before this, each surface built its own link: a place
-// routed to its car park, a queue routed to its car park, and /transport
+// routed to its car park, and /transport
 // fell back to Magic City whenever a caller forgot to say where to.
 //
 // The id is mapObjectKey()'s 'kind:id' (or a saved landmark's own id), which
@@ -26,11 +23,6 @@ import type { SavedRoute } from '@/lib/types'
 export type DestinationSource =
 	| { from: 'parking'; parkingId: string | null | undefined }
 	| { from: 'place'; placeId: string | null | undefined }
-	| { from: 'queueOrg'; orgId: string | null | undefined }
-	| { from: 'event'; eventId: string | null | undefined }
-	// A ServiceBooking's refId: a place for a table, a film or a clinic slot,
-	// an event for a ticket. The booking itself does not record which.
-	| { from: 'serviceBooking'; refId: string | null | undefined }
 	// Already a map key ('place:coffee-lab'), from the map or the picker.
 	| { from: 'mapObject'; key: string | null | undefined }
 
@@ -46,39 +38,13 @@ export function destinationIdFrom(source: DestinationSource): string | null {
 				? mapObjectKey({ kind: 'place', id: source.placeId })
 				: null
 
-		// A queue desk is a venue first: every one names a place in the
-		// catalog and the route goes to that place, so «Coffee Lab navbati»
-		// and «Coffee Lab» are the same destination.
-		case 'queueOrg': {
-			const org = source.orgId ? getQueueOrg(source.orgId) : undefined
-			return org
-				? destinationIdFrom({ from: 'place', placeId: org.placeId })
-				: null
-		}
-
-		// An event's map pin is deliberately nudged off its venue so the two
-		// markers do not land on the same pixel, so it is not a position to
-		// drive to. The lot the event is anchored to is, and it is real.
-		case 'event': {
-			const event = source.eventId ? getEvent(source.eventId) : undefined
-			return event
-				? destinationIdFrom({ from: 'parking', parkingId: event.parkingId })
-				: null
-		}
-
-		case 'serviceBooking':
-			return (
-				destinationIdFrom({ from: 'place', placeId: source.refId }) ??
-				destinationIdFrom({ from: 'event', eventId: source.refId })
-			)
-
 		case 'mapObject':
 			return source.key || null
 	}
 }
 
 // --- The URL ------------------------------------------------------------
-// One writer and one reader, so a link built on Home, in Bron or on the map
+// One writer and one reader, so a link built on Home, on the map
 // is the same link, and refreshing or sharing it restores the same trip.
 //
 // The spellings are the ones already in the app: ?parkingId= for a lot,
@@ -95,15 +61,13 @@ export type RouteParams = {
 	originId: string | null
 }
 
-export function routeHref({
-	destinationId,
-	mode,
-	originId,
-}: {
+type RouteHrefArgs = {
 	destinationId?: string | null
 	mode?: TransportMode | null
 	originId?: string | null
-} = {}) {
+}
+
+function routeSearch({ destinationId, mode, originId }: RouteHrefArgs = {}) {
 	const query = new URLSearchParams()
 
 	if (mode) query.set('mode', mode)
@@ -117,8 +81,21 @@ export function routeHref({
 	// 'me' is the default, so writing it would only make the link longer.
 	if (originId && originId !== 'me') query.set('from', originId)
 
-	const search = query.toString()
+	return query.toString()
+}
+
+// «Yo‘nalish» links keep their historical /transport address — that route
+// now forwards, query intact, to the map workspace.
+export function routeHref(args: RouteHrefArgs = {}) {
+	const search = routeSearch(args)
 	return search ? `/transport?${search}` : '/transport'
+}
+
+// The map workspace's own address for the same trip, which it keeps in the
+// address bar while a route is on screen.
+export function mapHref(args: RouteHrefArgs = {}) {
+	const search = routeSearch(args)
+	return search ? `/map?${search}` : '/map'
 }
 
 export function readRouteParams(params: {
@@ -133,19 +110,4 @@ export function readRouteParams(params: {
 		destinationId: target || (parkingId ? `${PARKING_PREFIX}${parkingId}` : null),
 		originId: params.get('from'),
 	}
-}
-
-// «Qayta qurish» on a saved route: the same trip, to the same place. A route
-// saved before destinationId existed only knows its parking, so that is the
-// one case that still replays to a lot.
-export function savedRouteHref(
-	route: Pick<SavedRoute, 'mode' | 'destinationId' | 'originId' | 'parkingId'>,
-) {
-	return routeHref({
-		mode: isTransportMode(route.mode) ? route.mode : null,
-		destinationId:
-			route.destinationId ??
-			destinationIdFrom({ from: 'parking', parkingId: route.parkingId }),
-		originId: route.originId,
-	})
 }

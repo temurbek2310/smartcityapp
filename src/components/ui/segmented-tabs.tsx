@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .tabs — the inset segmented control. For a scrolling row of
+// the reference design's .tabs — the inset segmented control. For a scrolling row of
 // many options use Chip instead; this is for two or three.
 export function SegmentedTabs<T extends string>({
 	items,

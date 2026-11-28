@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .kv — the label/value rows that make up every price breakdown,
+// the reference design's .kv — the label/value rows that make up every price breakdown,
 // ticket summary and receipt. Rows draw their own divider between siblings,
 // so the list needs no separators of its own.
 export function KeyValueList({

@@ -1,338 +1,359 @@
 'use client'
 
+import { LocateFixed, MapPin, X } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import {
-	ChevronLeft,
-	ChevronRight,
-	LayoutList,
-	LocateFixed,
-	MapPin,
-	Maximize2,
-	Navigation,
-} from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState } from 'react'
+	Suspense,
+	useCallback,
+	useEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from 'react'
 
 import { CityMap, type CityMapHandle } from '@/components/map/city-map'
+import { ExplorePanel, type NearbyParking } from '@/components/map/explore-panel'
+import { MapTopOverlay } from '@/components/map/map-top-overlay'
+import { RoutePanel } from '@/components/map/route-panel'
+import { SearchPanel } from '@/components/map/search-panel'
+import { SelectedParkingPanel } from '@/components/map/selected-parking-panel'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Chip } from '@/components/ui/chip'
-import { HorizontalRail } from '@/components/ui/horizontal-rail'
-import { IconButton } from '@/components/ui/icon-button'
-import { IconTile } from '@/components/ui/icon-tile'
-import { SearchField } from '@/components/ui/search-field'
-import { Toast } from '@/components/ui/toast'
-import { PARKINGS } from '@/data/parkings'
-import { useToast } from '@/hooks/use-toast'
-import { cn } from '@/lib/cn'
-import { formatDistance } from '@/lib/format'
-import { useDirections } from '@/hooks/use-directions'
+import { LoadingScreen } from '@/components/ui/loading-screen'
 import { useRefreshSignal } from '@/components/ui/pull-to-refresh'
-import { liveAvailabilityAll } from '@/lib/live-availability'
-import {
-	MAP_CATEGORIES,
-	buildMapObjects,
-	inMapCategory,
-	mapObjectKey,
-	type MapObject,
-	type MapCatalogKind,
-} from '@/lib/map-objects'
+import { useApp } from '@/context/app-context'
 import { useLocation } from '@/context/location-context'
+import { getParking, PARKINGS } from '@/data/parkings'
+import { useCarRoute } from '@/hooks/use-car-route'
+import { cn } from '@/lib/cn'
+import { distanceKm } from '@/lib/geo'
+import { liveAvailabilityAll } from '@/lib/live-availability'
+import { currentLocationLabel, distanceFromUser, FALLBACK_CENTRE } from '@/lib/location'
+import {
+	applyParkingFilter,
+	initialMapState,
+	mapReducer,
+	type MapScreenState,
+} from '@/lib/map-screen'
+import { buildMapObjects, mapObjectKey, type MapObject } from '@/lib/map-objects'
+import { mapHref, readRouteParams } from '@/lib/navigation'
+import { findLiveReservationForParking, isLiveReservation } from '@/lib/reservation'
+import type { SheetDetent } from '@/lib/sheet-snap'
+import {
+	openTransportSession,
+	recordTransportSync,
+	transportSessionFor,
+} from '@/lib/transport-session'
 
-// City Goo's ninth screen. Everything the app knows how to put on a map —
-// places, parkings, queue organisations and events — on one surface, with the
-// same set readable either as pins or as a list.
+// The one map-first workspace: parking pins, a search bar, a live booking
+// pill and a draggable sheet whose body is the current mode (see
+// lib/map-screen.ts). /home and /transport forward here.
 export default function MapPage() {
-	const router = useRouter()
-	const toast = useToast<string>()
-	const directions = useDirections()
-	const mapHandle = useRef<CityMapHandle>(null)
+	return (
+		<Suspense fallback={<LoadingScreen />}>
+			<MapSession />
+		</Suspense>
+	)
+}
 
-	const [category, setCategory] = useState<MapCatalogKind | 'all'>('all')
-	const [query, setQuery] = useState('')
-	const [asList, setAsList] = useState(false)
-	const [selectedKey, setSelectedKey] = useState<string | null>(null)
-	const [locateRevision, setLocateRevision] = useState(0)
-	const carouselRef = useRef<HTMLDivElement>(null)
+// Remounts the workspace only when somebody else changes the query — a link,
+// a back/forward step — never for the address-bar sync it does itself
+// (see lib/transport-session.ts).
+function MapSession() {
+	const query = useSearchParams().toString()
+	const [session, setSession] = useState(() => openTransportSession(query))
+	const current = transportSessionFor(session, query)
+	// Adjusting state while rendering: the new key applies in this same pass.
+	if (current !== session) setSession(current)
+	const recordSync = useCallback(
+		(next: string) => setSession(value => recordTransportSync(value, next)),
+		[],
+	)
+	return <MapWorkspace key={current.key} onUrlSync={recordSync} />
+}
 
-	// Shared with every other screen. Opening the map asks for nothing: a fix
-	// is either already here or waits for «Joylashuvim».
-	const { position, status, requestLocation } = useLocation()
+const NEARBY_LIMIT = 12
+// Room the map's camera keeps clear under the sheet and the dock: the detent's
+// own height plus the dock's clearance. `full` hides the map anyway, so it
+// frames like `half` and the camera does not jump while the sheet grows.
+const PEEK_PX = 148
+const HALF_VH = 0.48
+const DOCK_PX = 96
 
+function MapWorkspace({ onUrlSync }: { onUrlSync: (query: string) => void }) {
+	const searchParams = useSearchParams()
+	const { reservations } = useApp()
+	const location = useLocation()
+	const { position, status, requestLocation } = location
 	const { tick } = useRefreshSignal()
-	const parkings = useMemo(() => liveAvailabilityAll(PARKINGS, tick), [tick])
+	const mapHandle = useRef<CityMapHandle>(null)
+	const [locateRevision, setLocateRevision] = useState(0)
 
-	// Distances and the blue dot need a real fix; without one the catalog
-	// keeps its own order and no distance is printed.
-	const origin = position ?? undefined
-
-	const objects = useMemo(
-		() => buildMapObjects({ parkings, category, query, origin }),
-		[parkings, category, query, origin],
+	const [state, dispatch] = useReducer(
+		mapReducer,
+		undefined,
+		(): MapScreenState => {
+			const requested = readRouteParams(searchParams)
+			return initialMapState({
+				destinationId: requested.destinationId,
+				originId: requested.originId,
+			})
+		},
 	)
 
-	// Counts on the chips are of the unfiltered-by-category set, so switching
-	// tabs never surprises you with a number that was not on the chip.
-	const counts = useMemo(() => {
-		const all = buildMapObjects({ parkings, query, origin })
-		return {
-			all: all.length,
-			place: all.filter(item => item.kind === 'place').length,
-			parking: all.filter(item => item.kind === 'parking').length,
-			queue: all.filter(item => inMapCategory(item, 'queue')).length,
-			event: all.filter(item => item.kind === 'event').length,
-		}
-	}, [parkings, query, origin])
-
+	const [viewportHeight, setViewportHeight] = useState(800)
 	useEffect(() => {
-		carouselRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({
-			behavior: 'smooth', inline: 'start', block: 'nearest',
+		const update = () => setViewportHeight(window.innerHeight)
+		update()
+		window.addEventListener('resize', update)
+		return () => window.removeEventListener('resize', update)
+	}, [])
+	const bottomPadding =
+		(state.detent === 'peek' ? PEEK_PX : Math.round(viewportHeight * HALF_VH)) + DOCK_PX
+
+	// ── Data ────────────────────────────────────────────────────────────
+	const parkings = useMemo(() => liveAvailabilityAll(PARKINGS, tick), [tick])
+	const filtered = useMemo(
+		() => applyParkingFilter(parkings, state.filter),
+		[parkings, state.filter],
+	)
+
+	// Ordered from the city centre until there is a fix, but a distance is
+	// only printed when it is from the customer.
+	const nearby: NearbyParking[] = useMemo(
+		() =>
+			filtered
+				.map(parking => ({
+					parking,
+					rank: distanceKm(position ?? FALLBACK_CENTRE, parking),
+					distanceKm: distanceFromUser(position, parking),
+				}))
+				.sort((a, b) => a.rank - b.rank)
+				.slice(0, NEARBY_LIMIT),
+		[filtered, position],
+	)
+
+	const car = useCarRoute({
+		destinationId: state.mode === 'route' || state.mode === 'search' ? state.destinationId : null,
+		originId: state.originId,
+		reservations,
+	})
+	const routing = state.mode === 'route' && car.destination !== null
+
+	const objects = useMemo(() => {
+		const pins = buildMapObjects({
+			parkings: filtered,
+			category: 'parking',
+			origin: position ?? undefined,
 		})
-	}, [selectedKey, asList])
+		const destination = car.destination
+		// A destination that is not itself a lot still needs a pin to end on.
+		if (!routing || !destination || destination.kind === 'parking') return pins
+		const marker: MapObject = {
+			kind: 'place',
+			id: destination.id,
+			title: destination.title,
+			subtitle: 'Manzil',
+			address: destination.address,
+			meta: destination.address,
+			tag: null,
+			lat: destination.lat,
+			lng: destination.lng,
+			distanceKm: 0,
+			icon: MapPin,
+			color: '#007aff',
+			symbol: 'place',
+			href: '/map',
+			parkingId: destination.parkingId,
+		}
+		return [...pins, marker]
+	}, [filtered, position, routing, car.destination])
 
-	function pick(object: MapObject) {
-		setSelectedKey(mapObjectKey(object))
-		mapHandle.current?.flyTo(object)
+	const selectedParking = state.selectedParkingId
+		? parkings.find(parking => parking.id === state.selectedParkingId)
+		: undefined
+
+	// Without a lot there is nothing to preview; a stale id (a lot that has
+	// left the catalog) is dropped rather than shown empty.
+	useEffect(() => {
+		if (state.mode === 'selected' && !selectedParking) dispatch({ type: 'deselect' })
+	}, [state.mode, selectedParking])
+
+	// A route whose destination no longer resolves is "nowhere chosen".
+	useEffect(() => {
+		if (state.mode === 'route' && !car.destination) dispatch({ type: 'clear-route' })
+	}, [state.mode, car.destination])
+
+	// Keep the address bar on the trip actually shown, so a refresh or a
+	// shared link reproduces it. replaceState, announced to the session first,
+	// so the query it writes reads back as this view's own (no remount).
+	useEffect(() => {
+		const href = state.destinationId
+			? mapHref({ destinationId: state.destinationId, originId: state.originId })
+			: '/map'
+		if (window.location.pathname + window.location.search === href) return
+		onUrlSync(new URL(href, window.location.origin).searchParams.toString())
+		window.history.replaceState(null, '', href)
+	}, [state.destinationId, state.originId, onUrlSync])
+
+	const activeReservation = reservations.find(isLiveReservation)
+
+	// ── Sheet ───────────────────────────────────────────────────────────
+	function closeSheet() {
+		if (state.mode === 'search') return dispatch({ type: 'close-search' })
+		if (state.mode === 'selected') return dispatch({ type: 'deselect' })
+		if (state.mode === 'route') return dispatch({ type: 'clear-route' })
+		// Explore is the resting state: Escape / a scrim tap only lowers it.
+		if (state.detent === 'full') dispatch({ type: 'set-detent', detent: 'half' })
 	}
 
-	function routeTo(object: MapObject) {
-		directions.open({ from: 'mapObject', key: mapObjectKey(object) })
+	const setDetent = (detent: SheetDetent) => dispatch({ type: 'set-detent', detent })
+
+	let title = 'Yaqin parkinglar'
+	if (state.mode === 'search') title = 'Qidiruv'
+	else if (state.mode === 'selected' && selectedParking) title = selectedParking.name
+	else if (routing) {
+		if (car.figures) {
+			title = `${car.figures.minutes} daq · ${car.figures.distanceKm.toFixed(1)} km`
+		} else if (car.activeRoute?.status === 'loading') {
+			title = 'Marshrut hisoblanmoqda…'
+		} else {
+			title = car.destination?.title ?? 'Marshrut'
+		}
 	}
 
-	// Full-bleed, but stopping at the bottom nav: City Goo keeps the tab bar on
-	// this screen (TAB_OF.map = 'home'), and the card carousel has to clear it.
+	function locate() {
+		requestLocation()
+		setLocateRevision(value => value + 1)
+	}
+
+	const controls = (
+		<>
+			<Button
+				variant='glass'
+				radius={999}
+				aria-label='Joylashuvim'
+				className='w-11 px-0! shadow-float'
+				onClick={locate}
+			>
+				<LocateFixed
+					className={cn(
+						'size-5 text-accent',
+						status === 'loading' && 'citygo-refresh-spinner is-refreshing',
+					)}
+				/>
+			</Button>
+			{routing && (
+				<Button
+					variant='glass'
+					radius={999}
+					aria-label='Marshrutni tozalash'
+					className='w-11 px-0! shadow-float'
+					onClick={() => dispatch({ type: 'clear-route' })}
+				>
+					<X className='size-5 text-ink-2' />
+				</Button>
+			)}
+		</>
+	)
+
 	return (
-		<div className='fixed inset-x-0 top-0 bottom-[var(--spacing-nav)] z-30 mx-auto flex w-full max-w-md flex-col bg-canvas'>
-			<div className='shrink-0 space-y-2.5 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]'>
-				<div className='flex items-center gap-2.5'>
-					<IconButton label='Ortga' onClick={() => router.back()}>
-						<ChevronLeft className='size-5 text-ink-2' />
-					</IconButton>
+		<>
+			<div className='fixed inset-0 z-30 mx-auto h-dvh w-full max-w-md overflow-hidden bg-canvas'>
+				<CityMap
+					objects={objects}
+					selectedKey={
+						state.mode === 'selected' && state.selectedParkingId
+							? mapObjectKey({ kind: 'parking', id: state.selectedParkingId })
+							: null
+					}
+					onSelect={object => {
+						if (object.kind === 'parking') dispatch({ type: 'select-parking', id: object.id })
+					}}
+					userLocation={position ?? undefined}
+					handleRef={mapHandle}
+					frame={routing ? car.frame : undefined}
+					lines={routing ? car.lines : undefined}
+					viewportKey='parking'
+					locateRevision={locateRevision}
+					bottomPadding={bottomPadding}
+					pinStyle='pill'
+					className='size-full'
+				/>
 
-					<SearchField
-						value={query}
-						onValueChange={setQuery}
-						placeholder='Joy, parking, manzil…'
-						aria-label='Xaritadan qidirish'
-						className='min-w-0 flex-1'
-					/>
-
-					<IconButton
-						label={asList ? 'Xaritada ko‘rish' : 'Ro‘yxatda ko‘rish'}
-						onClick={() => setAsList(value => !value)}
-						className={cn(asList && 'bg-brand')}
-					>
-						{asList ? (
-							<MapPin className='size-[18px] text-white' />
-						) : (
-							<LayoutList className='size-[18px] text-ink-2' />
-						)}
-					</IconButton>
-				</div>
-
-				<HorizontalRail className='gap-2'>
-					{MAP_CATEGORIES.map(item => (
-						<Chip
-							key={item.id}
-							active={category === item.id}
-							onClick={() => {
-								setCategory(item.id)
-								setSelectedKey(null)
-							}}
-						>
-							{item.label} · {counts[item.id]}
-						</Chip>
-					))}
-				</HorizontalRail>
+				<MapTopOverlay
+					searching={state.mode === 'search'}
+					query={state.query}
+					onQueryChange={query => dispatch({ type: 'set-query', query })}
+					onOpenSearch={() => dispatch({ type: 'open-search' })}
+					onCloseSearch={() => dispatch({ type: 'close-search' })}
+					reservation={activeReservation}
+					parkingName={
+						activeReservation ? getParking(activeReservation.parkingId)?.name : undefined
+					}
+				/>
 			</div>
 
-			{asList ? (
-				<div className='min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]'>
-					{objects.length ? (
-						objects.map(object => {
-							const Icon = object.icon
-							return (
-								<button
-									key={mapObjectKey(object)}
-									type='button'
-									onClick={() => {
-										setSelectedKey(mapObjectKey(object))
-										setAsList(false)
-									}}
-									className='flex w-full items-center gap-3 rounded-card-lg bg-card p-3 text-left shadow-card'
-								>
-									<IconTile tone='bg-card-2'>
-										<Icon className='size-[18px]' style={{ color: object.color }} />
-									</IconTile>
-									<span className='min-w-0 flex-1'>
-										<span className='flex items-baseline justify-between gap-2'>
-											<span className='truncate text-[14px] font-semibold text-ink'>
-												{object.title}
-											</span>
-											{origin && (
-												<span className='shrink-0 text-[11px] text-ink-3'>
-													{formatDistance(object.distanceKm)}
-												</span>
-											)}
-										</span>
-										<span className='mt-0.5 block truncate text-[11.5px] text-ink-3'>
-											{object.meta}
-										</span>
-										<span className='mt-0.5 block truncate text-[11px] text-ink-3'>
-											{object.address}
-										</span>
-									</span>
-									<ChevronRight className='size-4 shrink-0 text-ink-3' />
-								</button>
-							)
-						})
-					) : (
-						<Card className='mt-6 text-center'>
-							<p className='text-[14px] font-bold text-ink'>Hech narsa topilmadi</p>
-							<Button
-								variant='primary'
-								className='mt-3'
-								onClick={() => {
-									setQuery('')
-									setCategory('all')
-								}}
-							>
-								Barchasini ko‘rsatish
-							</Button>
-						</Card>
-					)}
-				</div>
-			) : (
-				<div className='relative min-h-0 flex-1'>
-					<CityMap
-						objects={objects}
-						selectedKey={selectedKey}
-						onSelect={pick}
-						userLocation={origin}
-						handleRef={mapHandle}
-						viewportKey={`${category}:${query}`}
-						locateRevision={locateRevision}
-						bottomPadding={190}
-						className='size-full'
+			<BottomSheet
+				title={title}
+				detent={state.detent}
+				onDetentChange={setDetent}
+				onClose={closeSheet}
+				hideClose={state.mode === 'explore'}
+				bottomOffset='var(--dock-clearance)'
+				floating={controls}
+				// The map stays live behind the sheet in every detent, and the
+				// search field above it has to stay reachable in `full`.
+				interactiveBackdrop
+			>
+				{state.mode === 'explore' && (
+					<ExplorePanel
+						items={nearby}
+						filter={state.filter}
+						onFilter={filter => dispatch({ type: 'set-filter', filter })}
+						selectedId={state.selectedParkingId}
+						onSelect={id => dispatch({ type: 'select-parking', id })}
 					/>
+				)}
 
-					<p className='pointer-events-none absolute left-3 top-3 z-20 rounded-[9px] bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-ink-2 shadow-card'>
-						Xaritada {objects.length} ta obyekt
-					</p>
+				{state.mode === 'selected' && selectedParking && (
+					<SelectedParkingPanel
+						parking={selectedParking}
+						distanceKm={distanceFromUser(position, selectedParking)}
+						reservation={findLiveReservationForParking(reservations, selectedParking.id)}
+						onRoute={() =>
+							dispatch({ type: 'open-route', destinationId: `parking:${selectedParking.id}` })
+						}
+					/>
+				)}
 
-					<div className='pointer-events-none absolute right-3 top-3 z-20 flex flex-col gap-2'>
-						<IconButton
-							label='Joylashuvim'
-							onClick={() => {
-								requestLocation()
-								setLocateRevision(value => value + 1)
-							}}
-							className='pointer-events-auto'
-						>
-							<LocateFixed
-								className={cn(
-									'size-[18px] text-brand',
-									status === 'loading' && 'citygo-refresh-spinner is-refreshing',
-								)}
-							/>
-						</IconButton>
-						<IconButton
-							label='Hammasini kadrga sig‘dirish'
-							onClick={() => {
-								mapHandle.current?.fitAll()
-								toast.show(`${objects.length} ta obyekt kadrda`)
-							}}
-							className='pointer-events-auto'
-						>
-							<Maximize2 className='size-[18px] text-ink-2' />
-						</IconButton>
-					</div>
+				{state.mode === 'route' && car.destination && (
+					<RoutePanel
+						destinationTitle={car.destination.title}
+						destinationAddress={car.destination.address}
+						destinationNeedsFix={car.destinationNeedsFix}
+						route={car.activeRoute}
+						onRetry={car.retry}
+						navigateHref={car.navigateHref}
+						locating={car.locating}
+						onLocate={() => {
+							car.requestLocation()
+							setLocateRevision(value => value + 1)
+						}}
+						carRoutes={car.carRoutes}
+						suggestions={car.suggestions}
+					/>
+				)}
 
-					{objects.length === 0 && <Card className='absolute inset-x-3 bottom-3 z-20 text-center'>
-						<p className='text-sm text-ink'>Hech narsa topilmadi</p>
-						<Button className='mt-2' onClick={() => { setQuery(''); setCategory('all') }}>Barchasini ko‘rsatish</Button>
-					</Card>}
-					{objects.length > 0 && (
-						<div ref={carouselRef} className='absolute inset-x-0 bottom-0 z-20 pb-[max(.75rem,env(safe-area-inset-bottom))]'>
-							<HorizontalRail className='gap-2.5 px-3 pt-10'>
-								{objects.map(object => {
-									const key = mapObjectKey(object)
-									const Icon = object.icon
-									return (
-										<Card
-											key={key}
-											data-selected={key === selectedKey}
-											onClick={() => pick(object)}
-											className={cn(
-												'w-[248px] shrink-0 cursor-pointer',
-												key === selectedKey && 'ring-[1.5px] ring-brand',
-											)}
-										>
-											<div className='flex items-start justify-between gap-2'>
-												<div className='flex min-w-0 items-center gap-2.5'>
-													<IconTile size={32} tone='bg-card-2'>
-														<Icon
-															className='size-4'
-															style={{ color: object.color }}
-														/>
-													</IconTile>
-													<div className='min-w-0'>
-														<p className='truncate text-[13.5px] font-extrabold text-ink'>
-															{object.title}
-														</p>
-														<p className='text-[11px] text-ink-3'>
-															{origin ? formatDistance(object.distanceKm) : object.subtitle}
-														</p>
-													</div>
-												</div>
-												{object.tag && (
-													<span
-														className='shrink-0 rounded-[7px] px-2 py-1 text-[10.5px] font-extrabold'
-														style={{
-															color: object.color,
-															backgroundColor: `${object.color}1f`,
-														}}
-													>
-														{object.tag}
-													</span>
-												)}
-											</div>
-
-											<p className='mt-2 truncate text-[11.5px] text-ink-3'>
-												{object.meta}
-											</p>
-
-											<div className='mt-2.5 grid grid-cols-2 gap-2'>
-												<Button
-													size='sm'
-													variant='outline'
-													onClick={event => {
-														event.stopPropagation()
-														routeTo(object)
-													}}
-												>
-													<Navigation className='size-3.5' /> Yo‘nalish
-												</Button>
-												<Button
-													size='sm'
-													variant='primary'
-													onClick={event => {
-														event.stopPropagation()
-														router.push(object.href)
-													}}
-												>
-													Ochish
-												</Button>
-											</div>
-										</Card>
-									)
-								})}
-							</HorizontalRail>
-						</div>
-					)}
-				</div>
-			)}
-
-			<Toast open={toast.open} message={toast.payload ?? ''} />
-		</div>
+				{state.mode === 'search' && (
+					<SearchPanel
+						query={state.query}
+						currentLocationLabel={currentLocationLabel(location)}
+						onPick={id => dispatch({ type: 'pick-destination', destinationId: id })}
+					/>
+				)}
+			</BottomSheet>
+		</>
 	)
 }

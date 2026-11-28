@@ -2,6 +2,7 @@
 	"name": "smartcity",
 	"version": "1.0.0",
 	"private": true,
+	"description": "SmartCity V1 — mobile-first PWA for Tashkent drivers: 2GIS car routing and destination parking (reserve, timer, QR, receipt).",
 	"scripts": {
 		"dev": "next dev --webpack",
 		"build": "next build --webpack",

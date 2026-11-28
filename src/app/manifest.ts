@@ -4,12 +4,12 @@ export default function manifest(): MetadataRoute.Manifest {
 	return {
 		id: '/',
 
-		name: 'SmartCity — Smart Parking Uzbekistan',
+		name: 'SmartCity — Toshkent parking va marshrut',
 
 		short_name: 'SmartCity',
 
 		description:
-			'O‘zbekistonda parking topish, bron qilish va parking sessiyasini boshqarish uchun smart platforma.',
+			'Toshkentda avtomobil marshruti va manzil yaqinidagi parkingni topish, bron qilish hamda parking sessiyasini boshqarish ilovasi.',
 
 		start_url: '/',
 

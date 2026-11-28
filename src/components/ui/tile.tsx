@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .tile — the icon-over-label square used by Home's category
+// the reference design's .tile — the icon-over-label square used by Home's category
 // grid and the amenities grids. `tone` tints the icon plate; `dimmed`
 // renders a capability the venue does not have, which the reference shows
 // at .32 opacity rather than hiding.

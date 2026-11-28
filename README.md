@@ -1,117 +1,79 @@
-# SmartCity v1.0
+# SmartCity V1
 
-A mobile-first smart parking MVP for **Uzbekistan only**, built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zod, MapLibre GL JS and QR generation.
+Mobile-first PWA for **Tashkent drivers**: car routing with 2GIS, destination parking discovery, reservation, an active parking timer, entry/exit QR and a receipt.
 
-This package is intentionally **zero-config demo mode**: unzip it, install dependencies, and run it without creating API keys or external accounts.
+V1 is deliberately **Parking + Car Routing only**. The full V0 prototype is preserved at git tag `archive/full-prototype-v0`; deferred features are catalogued in [`docs/FUTURE_FEATURES.md`](docs/FUTURE_FEATURES.md).
 
-## Run
+## Tech stack
 
-Requirements: Node.js 20.9+ and pnpm 10.
+Next.js 16 (App Router, webpack mode) · React 19 · TypeScript · Tailwind CSS 4 · `@2gis/mapgl` · 2GIS Routing API · Serwist (PWA) · Zod · Vitest · pnpm
+
+> Next.js 16 differs from older versions. Read `node_modules/next/dist/docs/` before changing framework-level code.
+
+## Active routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Redirects to `/welcome` |
+| `/welcome` | Onboarding, phone + OTP login, profile (name, vehicle plate) |
+| `/home` | Search, nearby parking |
+| `/map` | Full-screen parking map |
+| `/parking`, `/parking/[id]` | Parking list with filters, parking detail and booking |
+| `/transport` | Car routing to a destination, with parking near it |
+| `/reservation/[id]` | Reservation, QR and countdown |
+| `/session/[id]` | Active parking timer, extension, exit |
+| `/receipt/[id]` | Receipt |
+| `/profile` | Profile, vehicle, logout, reset |
+| `POST /api/directions` | Server-side 2GIS car routing proxy |
+
+## Real vs. simulated
+
+**Real**
+- 2GIS MapGL map tiles in the browser.
+- Car routing: the browser calls `POST /api/directions`, which calls the 2GIS Routing API server-side (the routing key never reaches the client).
+
+**Simulated (V1 demo)**
+- SMS login: any 9-digit `+998` number works; the OTP is always `123456`.
+- Parking availability: deterministic, not from operators.
+- Payments: mock provider; gate entry/exit QR scans are simulated.
+- Persistence: browser `localStorage` only (main key `smartcity-v1`).
+
+## Setup
+
+Prerequisites: Node.js `>=20.9`, pnpm 10.
 
 ```bash
 pnpm install
-pnpm dev
+cp .env.example .env.local   # then fill in the two keys
+pnpm dev                     # http://localhost:3000
 ```
 
-Open: http://localhost:3000
+Environment variables (names only):
 
-If pnpm is not installed:
+| Name | Used by | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_MAPGL_API_KEY` | Browser (map rendering) | Public by design |
+| `DGIS_ROUTING_API_KEY` | Server (`/api/directions`) | Must be a **separate** key from the MapGL one, with the Routing product enabled. Without it routing answers `unavailable` |
+| `DEV_ALLOWED_ORIGINS` | Dev server (optional) | Comma-separated bare hostnames allowed to reach `pnpm dev`, e.g. a phone on your LAN |
+| `NEXT_PUBLIC_SITE_URL` | Metadata/sitemap (optional) | Defaults to `http://localhost:3000` |
+
+Scripts:
 
 ```bash
-npm install -g pnpm@10
+pnpm dev        # dev server (webpack)
+pnpm test       # Vitest
+pnpm test:tz    # tests under other time zones
+pnpm lint
+pnpm build      # production build (enables the service worker)
+pnpm start      # serve the production build
 ```
 
-## First login
+## Known gaps & next steps
 
-The authentication flow simulates SMS delivery so the MVP works without an SMS provider.
-
-1. Complete the 3 onboarding screens.
-2. Enter any 9-digit Uzbekistan mobile number after the fixed `+998` prefix, e.g. `90 123 45 67`.
-3. Use demo OTP: **123456**.
-4. Enter your name and vehicle plate.
-
-Your data persists in browser `localStorage` until you reset demo data from Profile.
-
-## MVP flow implemented
-
-- 3-screen onboarding
-- +998 phone login + simulated SMS OTP
-- User profile + vehicle plate
-- Home dashboard
-- Manual GPS button with Tashkent fallback
-- Search by parking/place name
-- Smart map directly under Home search
-- Stable parking pins with live availability numbers
-- Parking Focus quick view when a result or marker is selected
-- Parking detail, pricing, working hours and amenities
-- Favorites
-- Date/time/duration reservation
-- Automatic price calculation
-- Reservation QR + booking ID + countdown
-- Navigation preview, distance and ETA
-- External navigator handoff
-- Simulated entry QR scan
-- Active parking timer
-- +1 hour parking extension
-- 30/10 minute in-app timer reminders while the app is open
-- Exit QR
-- Simulated gate exit and mock payment
-- Payment receipt
-- Booking history filters: Active / Completed / Cancelled
-- Notification center
-- FULL parking demo with alternative parking suggestion
-
-## Uzbekistan-only map scope
-
-The MVP constrains the MapLibre map to an Uzbekistan bounding box. Production builds use browser geolocation when the user taps the GPS button. If GPS is unavailable, denied, times out, or is outside the MVP bounds, the app falls back to central Tashkent.
-
-For this project’s local development environment, GPS is intentionally simulated at Tashkent because the development Windows device has OS location blocked by organization policy. Production builds use real browser GPS.
-
-Map rendering uses MapLibre GL JS with OpenStreetMap raster tiles, so base-map tiles require an internet connection. No map API key is required.
-
-## What is simulated — on purpose
-
-A fully self-contained download cannot genuinely provide external infrastructure. These integration boundaries are simulated in v1:
-
-- **SMS:** fixed OTP `123456` instead of a real SMS gateway.
-- **Parking operator feed:** seeded parking/capacity data instead of live hardware/operator data.
-- **Gate scanner:** buttons simulate entry/exit QR scans.
-- **Road routing:** the in-app map shows a direction preview; the external navigator button can open Google Maps.
-- **Payments:** a mock payment provider creates a receipt without charging real money.
-- **Persistence:** browser localStorage rather than a multi-user production database.
-
-The UI/business flow is structured so those boundaries can later be replaced by real providers.
-
-## Production upgrade path
-
-When moving beyond the self-contained MVP demo:
-
-1. PostgreSQL + PostGIS + Drizzle for shared users, parking inventory and atomic reservations.
-2. Better Auth + a Uzbekistan-capable SMS gateway for real OTP.
-3. Operator/admin service or gate hardware integration for live availability and QR validation.
-4. Production map/geocoding/routing provider.
-5. Uzbekistan payment provider behind a `PaymentService` adapter.
-6. Durable background jobs for reservation expiration and push/SMS reminders.
-7. Playwright/Vitest, monitoring and CI/CD.
-
-## Main routes
-
-```text
-/welcome
-/home
-/map  (legacy route redirects to /home)
-/parking/:id
-/reserve/:id
-/reservation/:id
-/navigate/:kind/:id
-/session/:id
-/receipt/:id
-/bookings
-/favorites
-/notifications
-/profile
-```
-
-## Reset
-
-Open **Profile → Reset demo data** to restart onboarding and clear reservations/favorites/notifications.
+- **`/api/directions` has no rate limiting.** Each call spends paid 2GIS quota; add per-IP limits before a public launch.
+- **No backend or database.** Accounts, reservations and receipts live in `localStorage`; a real API and DB are required for multi-device use and real availability.
+- **Simulated integrations:** SMS/OTP provider, payment provider, parking-operator availability and gate hardware.
+- **Dev geolocation** falls back to a Tashkent demo position; verify real GPS on a production build over HTTPS.
+- **Legacy naming:** some CSS classes keep the old `citygo-*` prefix (cosmetic). Old `citygoo-*` storage keys are migrated to `smartcity-*` on first read.
+- Parking edge cases worth hardening: full-lot alternative suggestions, 30/10-minute timer reminders, extending a session when the neighbouring slot is taken.
+- Deferred features (queues, service bookings, transit, favorites, news): see [`docs/FUTURE_FEATURES.md`](docs/FUTURE_FEATURES.md); restore from `archive/full-prototype-v0`.

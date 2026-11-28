@@ -46,7 +46,7 @@ export function findAddresses(
 	return [...byStreet.values()].sort((a, b) => b.count - a.count)
 }
 
-// Split text around the matched run so the caller can <mark> it — City Goo's
+// Split text around the matched run so the caller can <mark> it — the reference design's
 // hl(). Returns [before, match, after]; match is empty when nothing hit.
 export function highlightParts(
 	text: string,

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .ai — the gradient advice box. It appears on Home, on both
+// the reference design's .ai — the gradient advice box. It appears on Home, on both
 // forecast charts and in the profile stats sheet, always meaning the same
 // thing: a suggestion derived from data rather than a fact.
 export function AiCallout({

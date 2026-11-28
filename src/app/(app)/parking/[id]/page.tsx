@@ -8,7 +8,6 @@ import {
 	CircleParking,
 	Clock3,
 	Droplets,
-	Heart,
 	MapPin,
 	Navigation,
 	ScanLine,
@@ -68,7 +67,7 @@ const AMENITY_LABELS: Record<ParkingAmenity, string> = {
 	'Car Wash': 'Avtomoyka',
 }
 
-// Every amenity the catalog can carry, not just this lot's. City Goo dims the
+// Every amenity the catalog can carry, not just this lot's. the reference design dims the
 // missing ones rather than hiding them, which is what makes two lots
 // comparable at a glance.
 const ALL_AMENITIES: ParkingAmenity[] = [
@@ -93,7 +92,7 @@ const REPORT_REASONS: { label: string; icon: LucideIcon }[] = [
 export default function ParkingDetailPage() {
 	const params = useParams<{ id: string }>()
 	const router = useRouter()
-	const { favorites, toggleFavorite, reservations } = useApp()
+	const { reservations } = useApp()
 	const toast = useToast<string>()
 	const directions = useDirections()
 
@@ -115,7 +114,6 @@ export default function ParkingDetailPage() {
 
 	const { percent, full, tone } = parkingAvailability(parking)
 	const peak = peakForecastSlot(forecast)
-	const favorite = favorites.includes(parking.id)
 
 	// The bay this user already holds here, so the plan can mark it rather
 	// than offering it as a free choice. Bay/level live beside the reservation
@@ -168,19 +166,6 @@ export default function ParkingDetailPage() {
 			label: 'Yo‘nalish',
 			icon: Navigation,
 			onClick: () => directions.open({ from: 'parking', parkingId: parking.id }),
-		},
-		{
-			label: favorite ? 'Sevimlida' : 'Sevimliga',
-			icon: Heart,
-			on: favorite,
-			onClick: () => {
-				toggleFavorite(parking.id)
-				toast.show(
-					favorite
-						? 'Sevimlilardan olib tashlandi'
-						: `«${parking.name}» sevimlilarga qo‘shildi`,
-				)
-			},
 		},
 		{ label: 'Ulashish', icon: Share2, onClick: share },
 		{
@@ -438,7 +423,7 @@ export default function ParkingDetailPage() {
 							>
 								<IconTile size={38} tone='bg-brand-50 text-brand'>
 									<action.icon
-										className={cn('size-[18px]', action.on && 'fill-brand')}
+										className='size-[18px]'
 									/>
 								</IconTile>
 								<span className='text-[10px] font-semibold text-ink-2'>

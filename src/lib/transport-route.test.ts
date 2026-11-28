@@ -2,9 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AiRecommendationCard } from '@/components/transport/ai-recommendation-card'
 import { RouteStatus } from '@/components/transport/route-status'
-import { estimateFareUZS, estimateFuelCostUZS, estimateMinutesForMode, fastestMode } from '@/lib/eta'
+import { estimateFuelCostUZS, estimateMinutesForMode } from '@/lib/eta'
 import { distanceKm } from '@/lib/geo'
 import { createRouteLoader, deriveRouteState, type RouteState } from '@/lib/route-client'
 import { externalNavigationHref, resolveRouteEndpoint } from '@/lib/route-endpoints'
@@ -17,7 +16,6 @@ import {
 import {
 	activeFigures,
 	activeTransportRoute,
-	modeDurationLabels,
 	routeLineKind,
 	routeMapLayers,
 	routeMinutesFromSeconds,
@@ -25,20 +23,16 @@ import {
 	realRouteMapLines,
 	REAL_ROUTE_COLOR,
 	trafficCongestionMeters,
-	transportRecommendation,
-	transitMapLines,
 	transportRouteRequest,
 	type ActiveRoute,
 } from '@/lib/transport-route'
 import type { TransportMode } from '@/lib/transport'
 
-// Real routing on /transport: the car (Phase 1), walking (Phase 2) and the
-// scooter (Phase 3) from 2GIS, metro estimated. Every fetch here is a mock — nothing reaches /api/directions,
+// Real routing on /transport: the car, from 2GIS. Every fetch here is a mock — nothing reaches /api/directions,
 // let alone 2GIS.
 
 const ORIGIN: RoutableEndpoint = { lat: 41.31108, lng: 69.27968, kind: 'saved', approximate: false }
 const DESTINATION: RoutableEndpoint = { lat: 41.33983, lng: 69.21938, kind: 'place', approximate: false }
-const MODES: TransportMode[] = ['car', 'metro', 'scooter', 'walk']
 
 const REAL: RealRoute = {
 	status: 'ok',
@@ -57,10 +51,6 @@ const estimateFor = (mode: TransportMode) => ({
 	minutes: estimateMinutesForMode(haversineKm, mode),
 	distanceKm: haversineKm,
 })
-const estimatedMinutes = Object.fromEntries(
-	MODES.map(mode => [mode, estimateMinutesForMode(haversineKm, mode)]),
-) as Record<TransportMode, number>
-
 const carRequest = transportRouteRequest({ mode: 'car', origin: ORIGIN, destination: DESTINATION })!
 const carKey = routeRequestKey(carRequest)
 
@@ -80,14 +70,6 @@ describe('which modes request a real route', () => {
 	it('requests the car between two real points', () => {
 		expect(carRequest).toEqual({
 			mode: 'car',
-			origin: { lat: ORIGIN.lat, lng: ORIGIN.lng },
-			destination: { lat: DESTINATION.lat, lng: DESTINATION.lng },
-		})
-	})
-
-	it('requests metro as itself (Phase 4: 2GIS public transport)', () => {
-		expect(transportRouteRequest({ mode: 'metro', origin: ORIGIN, destination: DESTINATION })).toEqual({
-			mode: 'metro',
 			origin: { lat: ORIGIN.lat, lng: ORIGIN.lng },
 			destination: { lat: DESTINATION.lat, lng: DESTINATION.lng },
 		})
@@ -123,8 +105,8 @@ describe('request count against a mocked /api/directions', () => {
 		const fetchImpl = vi.fn<typeof fetch>(async () => json(REAL))
 		const loader = createRouteLoader({ fetch: fetchImpl })
 
-		// Building requests fetches nothing by itself — metro included.
-		for (const mode of ['metro'] as const) {
+		// Building requests fetches nothing by itself.
+		for (const mode of ['car'] as const) {
 			expect(transportRouteRequest({ mode, origin: ORIGIN, destination: DESTINATION })).not.toBeNull()
 		}
 		expect(fetchImpl).not.toHaveBeenCalled()
@@ -195,7 +177,7 @@ describe('a successful car route', () => {
 
 	it('feeds the road distance into SmartCity’s fuel formula', () => {
 		const figures = activeFigures(REAL_CAR)!
-		expect(estimateFareUZS(figures.distanceKm, figures.minutes, 'car')).toBe(estimateFuelCostUZS(8.35))
+		expect(estimateFuelCostUZS(figures.distanceKm)).toBe(estimateFuelCostUZS(8.35))
 	})
 })
 
@@ -219,12 +201,6 @@ describe('a car route that is loading', () => {
 			problemPins: false,
 			trafficLegend: false,
 		})
-	})
-
-	it('shows no car minutes on its pill while loading', () => {
-		const labels = modeDurationLabels({ active: LOADING_CAR, selected: 'car', estimatedMinutes })
-		expect(labels.car).toBe('…')
-		expect(labels.car).not.toContain(String(estimatedMinutes.car))
 	})
 
 	it('announces itself in the status card without any distance or time', () => {
@@ -305,7 +281,7 @@ describe('a car route that failed', () => {
 })
 
 describe('no estimated selected mode remains', () => {
-	it.each(['metro'] as const)('%s never falls back to the estimate or the demo line', mode => {
+	it.each(['car'] as const)('%s never falls back to the estimate or the demo line', mode => {
 		const active = activeTransportRoute({
 			mode,
 			estimate: estimateFor(mode),
@@ -331,86 +307,6 @@ describe('no estimated selected mode remains', () => {
 			problemPins: false,
 			trafficLegend: false,
 		})
-	})
-})
-
-describe('mode pills', () => {
-	it('mark estimates with ≈ and print the real car time without it', () => {
-		const labels = modeDurationLabels({ active: REAL_CAR, selected: 'car', estimatedMinutes })
-		expect(labels.car).toBe('19 daq')
-		expect(labels.metro).toBe(`≈${estimatedMinutes.metro} daq`)
-		expect(labels.scooter).toBe(`≈${estimatedMinutes.scooter} daq`)
-		expect(labels.walk).toBe(`≈${estimatedMinutes.walk} daq`)
-	})
-
-	it('shows no car number when the real route failed', () => {
-		const labels = modeDurationLabels({ active: failedCar('upstream'), selected: 'car', estimatedMinutes })
-		expect(labels.car).toBeNull()
-	})
-
-	it('shows no metro number, never its old estimate, while metro has no real route', () => {
-		const metro = activeTransportRoute({
-			mode: 'metro',
-			estimate: estimateFor('metro'),
-			request: null,
-			state: { status: 'idle' },
-		})
-		const labels = modeDurationLabels({ active: metro, selected: 'metro', estimatedMinutes })
-		expect(labels.metro).toBeNull()
-		for (const mode of MODES.filter(item => item !== 'metro')) {
-			expect(labels[mode]).toBe(`≈${estimatedMinutes[mode]} daq`)
-		}
-	})
-})
-
-describe('AI tavsiyasi and the fastest mode', () => {
-	const fastest = fastestMode(haversineKm, MODES)
-
-	it('does not rank estimates against a real car route', () => {
-		expect(transportRecommendation({ active: REAL_CAR, fastest })).toEqual({ kind: 'neutral', minutes: 19 })
-	})
-
-	it('does not rank anything while the car has no answer', () => {
-		expect(transportRecommendation({ active: LOADING_CAR, fastest })).toEqual({ kind: 'neutral', minutes: null })
-		expect(transportRecommendation({ active: failedCar('timeout'), fastest })).toEqual({ kind: 'neutral', minutes: null })
-	})
-
-	it('does not rank metro against the estimates either', () => {
-		const metro = activeTransportRoute({
-			mode: 'metro',
-			estimate: estimateFor('metro'),
-			request: null,
-			state: { status: 'idle' },
-		})
-		expect(transportRecommendation({ active: metro, fastest })).toEqual({ kind: 'neutral', minutes: null })
-	})
-})
-
-describe('public transport on the map', () => {
-	const WALK: [number, number][] = [[69.27968, 41.31108], [69.2787, 41.3115]]
-	const RIDE: [number, number][] = [[69.2787, 41.3115], [69.21938, 41.33983]]
-	const palette = { walk: 'var-walk', ride: 'var-ride' }
-
-	it('draws each leg in its own colour, rides above walking', () => {
-		const lines = transitMapLines(
-			[
-				{ type: 'walk', geometry: WALK },
-				{ type: 'ride', geometry: RIDE },
-				{ type: 'transfer', geometry: WALK },
-			],
-			palette,
-		)
-		expect(lines.map(line => [line.color, line.zIndex])).toEqual([
-			['var-walk', 1],
-			['var-ride', 2],
-			['var-walk', 1],
-		])
-		expect(lines[1].coordinates).toBe(RIDE)
-		expect(new Set(lines.map(line => line.id)).size).toBe(3)
-	})
-
-	it('never draws a leg without a line', () => {
-		expect(transitMapLines([{ type: 'ride', geometry: [[1, 2]] }], palette)).toEqual([])
 	})
 })
 
@@ -462,82 +358,3 @@ describe('real traffic on the map', () => {
 	})
 })
 
-describe('AI card traffic line', () => {
-	const fastest = { mode: 'car' as const, minutes: 10 }
-	const render = (congestionMeters?: number | null) =>
-		renderToStaticMarkup(
-			createElement(AiRecommendationCard, {
-				currentMode: 'car',
-				recommendation: transportRecommendation({ active: REAL_CAR, fastest }),
-				onSwitch: () => {},
-				congestionMeters,
-			}),
-		)
-
-	it('states 2GIS’s slow and jammed distance, and nothing when there is no traffic data', () => {
-		expect(render(1200)).toContain('1,2 km tirbandlik')
-		expect(render(0)).toContain('Tirbandlik yo‘q')
-		expect(render(null)).not.toContain('irbandlik')
-		expect(render()).not.toContain('irbandlik')
-	})
-
-	it('no longer says the traffic service is not connected', () => {
-		expect(render(1200)).not.toContain('ulanmagan')
-	})
-})
-
-describe('metro journey card', () => {
-	const METRO_ROUTE: RealRoute = {
-		status: 'ok',
-		source: '2gis',
-		mode: 'metro',
-		distanceMeters: 7000,
-		durationSeconds: 1500,
-		geometry: [[69.27968, 41.31108], [69.21938, 41.33983]],
-		alternatives: [],
-		maneuvers: [],
-		traffic: [],
-		transitLegs: [
-			{
-				type: 'walk', durationSeconds: 300, distanceMeters: 400,
-				geometry: [[69.27968, 41.31108], [69.2787, 41.3115]],
-				lineInfo: null, fromStop: null, toStop: null, stopCount: null,
-			},
-			{
-				type: 'ride', durationSeconds: 1020, distanceMeters: 6300,
-				geometry: [[69.2787, 41.3115], [69.21938, 41.33983]],
-				lineInfo: { vehicle: 'metro', name: 'Chilonzor yo‘li', color: '#e90101' },
-				fromStop: 'Amir Temur xiyoboni', toStop: 'Bunyodkor', stopCount: 3,
-			},
-		],
-	}
-
-	const html = renderToStaticMarkup(
-		createElement(RouteStatus, {
-			mode: 'metro',
-			route: {
-				status: 'real',
-				route: METRO_ROUTE,
-				figures: { source: '2gis', minutes: 25, distanceKm: 7 },
-			},
-			onRetry: () => {},
-			navigateHref: null,
-			locating: false,
-			onLocate: () => {},
-			onPickOrigin: () => {},
-		}),
-	)
-
-	it('lists 2GIS’s legs: walk with its distance, the line with its stations', () => {
-		expect(html).toContain('2GIS marshruti')
-		expect(html).toContain('Piyoda')
-		expect(html).toContain('Metro · Chilonzor yo‘li')
-		expect(html).toContain('Amir Temur xiyoboni → Bunyodkor')
-		expect(html).toContain('3 bekat')
-		expect(html).toContain('17 daq')
-	})
-
-	it('shows none of the demo metro content', () => {
-		for (const demo of ['vagon', 'eng bo‘sh', '%', 'Namunaviy']) expect(html).not.toContain(demo)
-	})
-})

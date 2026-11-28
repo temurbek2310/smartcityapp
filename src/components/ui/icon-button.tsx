@@ -2,8 +2,8 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .iconbtn — a floating 38px square. `badge` renders the small
-// count City Goo puts on the notification bell and the filter button.
+// the reference design's .iconbtn — a floating 38px square. `badge` renders the small
+// count the reference design puts on the notification bell and the filter button.
 export function IconButton({
 	label,
 	badge,

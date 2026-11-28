@@ -1,6 +1,6 @@
 // Deterministic pseudo-randomness for the availability engines.
 //
-// The parking floor plan (bay-map) and the queue desk board (queue-desks) both
+// The parking floor plan (bay-map)
 // draw who is busy from a seed rather than Math.random(): the grid is rendered
 // on the server and again on the client, so a random layout would hydrate
 // into a different picture than it painted, and someone who backs out and

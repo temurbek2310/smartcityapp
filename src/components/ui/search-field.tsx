@@ -5,7 +5,7 @@ import type { InputHTMLAttributes, ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .search — the 48px pill. The clear button only appears once
+// the reference design's .search — the 48px pill. The clear button only appears once
 // there is something to clear, matching the reference's #qclear.
 export function SearchField({
 	value,

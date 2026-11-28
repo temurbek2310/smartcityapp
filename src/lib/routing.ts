@@ -8,13 +8,12 @@ import type { TransportMode } from '@/lib/transport'
 //
 // A line, a distance and a duration, plus what 2GIS computed alongside the
 // primary route: its other routes, its turn-by-turn maneuvers and its
-// per-segment traffic — and, for public transport, the journey's legs.
+// per-segment traffic.
 
-// The modes /api/directions routes for real — every mode SmartCity offers.
-// Car, walking and the scooter go through 2GIS's Routing API
-// (lib/two-gis-routing.ts); metro is public transport and goes through its
-// own Public Transport API (lib/two-gis-transit.ts). Nothing is estimated.
-export const REAL_ROUTING_MODES = ['car', 'walk', 'scooter', 'metro'] as const satisfies readonly TransportMode[]
+// The modes /api/directions routes for real. V1 is car only, through 2GIS's
+// Routing API (lib/two-gis-routing.ts); walking, scooter and metro/public
+// transport are archived (docs/FUTURE_FEATURES.md). Nothing is estimated.
+export const REAL_ROUTING_MODES = ['car'] as const satisfies readonly TransportMode[]
 export type RealRoutingMode = (typeof REAL_ROUTING_MODES)[number]
 
 export function isRealRoutingMode(mode: TransportMode): mode is RealRoutingMode {
@@ -71,62 +70,8 @@ export type RealRoute = {
 	maneuvers: RouteManeuver[]
 	// The primary route's congestion, in driving order, each stretch with its
 	// own line so the map can paint it where it is. Empty when 2GIS reports
-	// none (walking and scooter routes carry no traffic).
+	// none.
 	traffic: TrafficSegment[]
-	// Public transport only: the journey as 2GIS planned it, leg by leg, in
-	// travel order — walk to the stop, ride, change, walk to the door. The
-	// legs are whole or the route is not a route: a journey missing one of
-	// its legs is never shown.
-	transitLegs?: TransitLeg[]
-}
-
-// --- Public transport legs --------------------------------------------------
-//   walk     — on foot, to the first stop, out of the last one, or between
-//   ride     — on board a line (a metro line, a bus route, …)
-//   transfer — on foot between two platforms while changing lines
-export const TRANSIT_LEG_TYPES = ['walk', 'ride', 'transfer'] as const
-export type TransitLegType = (typeof TRANSIT_LEG_TYPES)[number]
-
-// SmartCity's own vehicle vocabulary; 2GIS's subtypes are mapped into it on
-// the server (lib/two-gis-transit.ts). 'other' is a vehicle 2GIS named that
-// this app has no word for — kept, never guessed.
-export const TRANSIT_VEHICLES = ['metro', 'bus', 'trolleybus', 'tram', 'shuttle', 'other'] as const
-export type TransitVehicle = (typeof TRANSIT_VEHICLES)[number]
-
-const TRANSIT_VEHICLE_LABEL: Record<TransitVehicle, string> = {
-	metro: 'Metro',
-	bus: 'Avtobus',
-	trolleybus: 'Trolleybus',
-	tram: 'Tramvay',
-	shuttle: 'Marshrutka',
-	other: 'Transport',
-}
-
-export function transitVehicleLabel(vehicle: TransitVehicle) {
-	return TRANSIT_VEHICLE_LABEL[vehicle]
-}
-
-export type TransitLineInfo = {
-	vehicle: TransitVehicle
-	// The line as 2GIS names it — a metro line's name, a bus route's number.
-	name: string
-	// The line's own colour when 2GIS gives one (metro lines do), as #rrggbb.
-	color: string | null
-}
-
-export type TransitLeg = {
-	type: TransitLegType
-	// On board plus waiting at the stop, for a ride.
-	durationSeconds: number
-	distanceMeters: number
-	geometry: RouteCoordinate[]
-	// A ride's line; null for a walk or transfer.
-	lineInfo: TransitLineInfo | null
-	// A ride's boarding and alighting stops, as 2GIS names them.
-	fromStop: string | null
-	toStop: string | null
-	// Stops ridden, when 2GIS lists them.
-	stopCount: number | null
 }
 
 export type RouteAlternative = {
@@ -243,7 +188,6 @@ export function routeVariant(route: RealRoute, index: number): RealRoute {
 		geometry: alternative.geometry,
 		maneuvers: [],
 		traffic: [],
-		transitLegs: undefined,
 	}
 }
 
@@ -333,7 +277,7 @@ function isCoordinatePair(value: unknown): value is RouteCoordinate {
 	)
 }
 
-const MODES: readonly TransportMode[] = ['car', 'metro', 'scooter', 'walk']
+const MODES: readonly TransportMode[] = ['car']
 
 function isNonNegativeNumber(value: unknown): value is number {
 	return typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -383,58 +327,6 @@ function readTrafficSegment(item: Record<string, unknown>): TrafficSegment | nul
 	return { speed: item.speed as TrafficSpeed, distanceMeters: item.distanceMeters, geometry: item.geometry }
 }
 
-function isStopName(value: unknown): value is string {
-	return typeof value === 'string' && value.trim().length > 0
-}
-
-export const HEX_COLOR = /^#[0-9a-f]{6}$/i
-
-function readLineInfo(value: unknown): TransitLineInfo | null {
-	if (!value || typeof value !== 'object') return null
-	const line = value as Record<string, unknown>
-	if (!TRANSIT_VEHICLES.includes(line.vehicle as TransitVehicle)) return null
-	if (typeof line.name !== 'string') return null
-	const color = typeof line.color === 'string' && HEX_COLOR.test(line.color) ? line.color : null
-	return { vehicle: line.vehicle as TransitVehicle, name: line.name, color }
-}
-
-function readTransitLeg(item: unknown): TransitLeg | null {
-	if (!item || typeof item !== 'object') return null
-	const leg = item as Record<string, unknown>
-	if (!TRANSIT_LEG_TYPES.includes(leg.type as TransitLegType)) return null
-	if (!isNonNegativeNumber(leg.durationSeconds) || !isNonNegativeNumber(leg.distanceMeters)) return null
-	if (!isRouteLine(leg.geometry)) return null
-	const type = leg.type as TransitLegType
-	const lineInfo = type === 'ride' ? readLineInfo(leg.lineInfo) : null
-	// A ride without its line is not a ride anybody could take.
-	if (type === 'ride' && !lineInfo) return null
-	return {
-		type,
-		durationSeconds: leg.durationSeconds,
-		distanceMeters: leg.distanceMeters,
-		geometry: leg.geometry,
-		lineInfo,
-		fromStop: isStopName(leg.fromStop) ? leg.fromStop : null,
-		toStop: isStopName(leg.toStop) ? leg.toStop : null,
-		stopCount: isNonNegativeNumber(leg.stopCount) && Number.isInteger(leg.stopCount) ? leg.stopCount : null,
-	}
-}
-
-// Unlike the other extras, the legs are all-or-nothing: one unreadable leg
-// makes the whole list unreadable. Absent is undefined; present-but-broken
-// is null.
-function readTransitLegs(value: unknown): TransitLeg[] | null | undefined {
-	if (value === undefined) return undefined
-	if (!Array.isArray(value) || value.length === 0) return null
-	const legs: TransitLeg[] = []
-	for (const item of value) {
-		const leg = readTransitLeg(item)
-		if (!leg) return null
-		legs.push(leg)
-	}
-	return legs.some(leg => leg.type === 'ride') ? legs : null
-}
-
 export function parseRouteResult(value: unknown): RouteResult {
 	if (!value || typeof value !== 'object') return routeUnavailable('upstream')
 	const body = value as Record<string, unknown>
@@ -453,10 +345,6 @@ export function parseRouteResult(value: unknown): RouteResult {
 		isNonNegativeNumber(body.durationSeconds) &&
 		isRouteLine(body.geometry)
 	) {
-		// A public transport route is its legs; without them it is not one.
-		const transitLegs = readTransitLegs(body.transitLegs)
-		if (transitLegs === null) return routeUnavailable('upstream')
-		if (body.mode === 'metro' && !transitLegs) return routeUnavailable('upstream')
 		return {
 			status: 'ok',
 			source: '2gis',
@@ -467,7 +355,6 @@ export function parseRouteResult(value: unknown): RouteResult {
 			alternatives: listOf(body.alternatives, readAlternative),
 			maneuvers: listOf(body.maneuvers, readManeuver),
 			traffic: listOf(body.traffic, readTrafficSegment),
-			...(transitLegs ? { transitLegs } : {}),
 		}
 	}
 

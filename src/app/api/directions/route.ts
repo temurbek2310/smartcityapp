@@ -2,23 +2,16 @@ import { NextResponse } from 'next/server'
 
 import { routeUnavailable, type RouteFailureReason, type RouteResult } from '@/lib/routing'
 import {
-	isRoadRoutingMode,
 	normalizeTwoGisResponse,
 	parseDirectionsRequest,
 	ROUTING_TIMEOUT_MS,
 	TWO_GIS_ROUTING_ENDPOINT,
 	twoGisRoutingBody,
 } from '@/lib/two-gis-routing'
-import {
-	normalizeTwoGisTransitResponse,
-	TWO_GIS_TRANSIT_ENDPOINT,
-	twoGisTransitBody,
-} from '@/lib/two-gis-transit'
 
-// Car, walking, scooter and public transport routes from 2GIS, normalized
-// into SmartCity's RouteResult. The road modes go to the Routing API; metro
-// goes to the Public Transport API through its own adapter — one key, two
-// products, never one payload read as the other.
+// Car routes from 2GIS's Routing API, normalized into SmartCity's RouteResult.
+// (Walking, scooter and public-transport routing are archived — see
+// docs/FUTURE_FEATURES.md.)
 // Server-side only: the routing key lives in DGIS_ROUTING_API_KEY, which —
 // having no NEXT_PUBLIC_ prefix — is never inlined into a browser bundle. The browser's
 // MapGL key (NEXT_PUBLIC_MAPGL_API_KEY) is a different credential for a
@@ -93,17 +86,11 @@ export async function POST(request: Request) {
 	const routeRequest = parseDirectionsRequest(body)
 	if (!routeRequest) return respond(routeUnavailable('invalid'))
 
-	const upstreamCall = isRoadRoutingMode(routeRequest.mode)
-		? {
-				endpoint: TWO_GIS_ROUTING_ENDPOINT,
-				body: twoGisRoutingBody({ ...routeRequest, mode: routeRequest.mode }),
-				normalize: (data: unknown) => normalizeTwoGisResponse(data, routeRequest),
-			}
-		: {
-				endpoint: TWO_GIS_TRANSIT_ENDPOINT,
-				body: twoGisTransitBody(routeRequest),
-				normalize: (data: unknown) => normalizeTwoGisTransitResponse(data, routeRequest),
-			}
+	const upstreamCall = {
+		endpoint: TWO_GIS_ROUTING_ENDPOINT,
+		body: twoGisRoutingBody(routeRequest),
+		normalize: (data: unknown) => normalizeTwoGisResponse(data, routeRequest),
+	}
 
 	// One signal for both ways the upstream call can end early: the timeout,
 	// and the customer's own request going away (they changed the route, or

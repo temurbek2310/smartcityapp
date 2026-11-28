@@ -1,3 +1,5 @@
+import { migrateLegacyKeys, PARKING_META_PREFIX } from './account-storage'
+
 // Bay/level chosen in the booking sheet. The Reservation model has no place
 // for it, so it is kept alongside the reservation under its own key — this
 // is booking data, never favorites data. Written by the booking sheet and
@@ -9,7 +11,7 @@ export type ParkingBookingMeta = {
 	holdMinutes: number
 }
 
-const keyFor = (reservationId: string) => `citygoo-parking-meta-${reservationId}`
+const keyFor = (reservationId: string) => `${PARKING_META_PREFIX}${reservationId}`
 
 export function saveBookingMeta(
 	reservationId: string,
@@ -26,6 +28,7 @@ export function readBookingMeta(
 	reservationId: string,
 ): ParkingBookingMeta | null {
 	try {
+		migrateLegacyKeys(window.localStorage)
 		const raw = window.localStorage.getItem(keyFor(reservationId))
 		if (!raw) return null
 		const parsed = JSON.parse(raw) as Partial<ParkingBookingMeta>

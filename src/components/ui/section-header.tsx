@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .sec-head — the title row above every section, with an
+// the reference design's .sec-head — the title row above every section, with an
 // optional count badge and a trailing action link.
 export function SectionHeader({
 	title,

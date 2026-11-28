@@ -2,7 +2,7 @@
 
 import { Check, type LucideIcon } from 'lucide-react'
 
-// City Goo's toast: a single element that stays mounted and is toggled with
+// the reference design's toast: a single element that stays mounted and is toggled with
 // a class, so it slides both in and out. Its helper is
 // `toast(m, i = 'check')` with the icon drawn at 18px / stroke 1.8 inside a
 // #7DE0AE span, which is mirrored here.

@@ -1,90 +1,72 @@
 'use client'
 
-import {
-	Newspaper,
-	CalendarDays,
-	Heart,
-	Home,
-	UserRound,
-	type LucideIcon,
-} from 'lucide-react'
+import { CircleParking, Map as MapIcon, UserRound, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
-
-import { useApp } from '@/context/app-context'
 import { usePathname } from 'next/navigation'
 
-const items: {
-	href: string
-	label: string
-	icon: LucideIcon
-	center?: boolean
-}[] = [
-	{ href: '/home', label: 'Bosh sahifa', icon: Home },
-	{ href: '/favorites', label: 'Sevimlilar', icon: Heart },
-	{ href: '/bookings', label: 'Bron', icon: CalendarDays, center: true },
-	{ href: '/news', label: 'Yangiliklar', icon: Newspaper },
-	{ href: '/profile', label: 'Profil', icon: UserRound },
+import { LiquidGlass } from '@/components/ui/liquid-glass'
+import { useApp } from '@/context/app-context'
+import { cn } from '@/lib/cn'
+import { activeNavTab, isNavHidden, type NavTabId } from '@/lib/nav-visibility'
+import { isLiveReservation } from '@/lib/reservation'
+
+// V1 has three places to be: the map (search, parking, routes), the bookings
+// list and the profile. Floating Apple-style dock; it steps aside on focused
+// flows (see lib/nav-visibility.ts).
+const TABS: { id: NavTabId; href: string; label: string; icon: LucideIcon }[] = [
+	{ id: 'map', href: '/map', label: 'Xarita', icon: MapIcon },
+	{ id: 'bookings', href: '/parking', label: 'Bronlar', icon: CircleParking },
+	{ id: 'profile', href: '/profile', label: 'Profil', icon: UserRound },
 ]
 
 export function BottomNavigation() {
 	const pathname = usePathname()
-	// The unread count used to show only in the headers, which the screens
-	// that own their own header never render. On the nav it is always visible.
-	const { unreadCount } = useApp()
+	const { reservations } = useApp()
+
+	if (isNavHidden(pathname)) return null
+
+	const active = activeNavTab(pathname)
+	const hasLiveBooking = reservations.some(isLiveReservation)
 
 	return (
-		<nav className='fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md border-t border-line bg-white/95 pb-[max(.45rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl'>
-			<ul className='grid grid-cols-5 items-start'>
-				{items.map(item => {
-					const active =
-						pathname === item.href ||
-						(item.href === '/bookings' &&
-							(pathname.startsWith('/reservation') ||
-								pathname.startsWith('/session') ||
-								pathname.startsWith('/receipt'))) ||
-						// /notifications now redirects into this tab.
-						(item.href === '/news' && pathname === '/notifications')
-					const Icon = item.icon
-					const badge = item.href === '/news' ? unreadCount : 0
-
-					if (item.center) {
+		<div className='pointer-events-none fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-50 mx-auto w-full max-w-md px-4'>
+			<LiquidGlass
+				as='nav'
+				aria-label='Asosiy menyu'
+				radius={28}
+				className='pointer-events-auto shadow-float'
+			>
+				<ul className='grid h-[60px] grid-cols-3 items-center gap-1 p-2'>
+					{TABS.map(tab => {
+						const selected = active === tab.id
+						const Icon = tab.icon
 						return (
-							<li key={item.href} className='flex justify-center'>
+							<li key={tab.id}>
 								<Link
-									href={item.href}
-									className='-mt-5 flex min-h-16 flex-col items-center gap-1 text-[10px] font-black text-brand'
+									href={tab.href}
+									aria-current={selected ? 'page' : undefined}
+									className={cn(
+										'relative flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full text-[13px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+										selected
+											? 'bg-accent-soft font-semibold text-accent'
+											: 'font-medium text-ink-2',
+									)}
 								>
-									<span className='grid size-14 place-items-center rounded-[19px] bg-brand text-white shadow-xl shadow-[0_10px_28px_rgb(108_71_224/.32)]'>
-										<Icon className='size-6' />
-									</span>
-									<span>{item.label}</span>
+									<Icon className='size-5' />
+									<span>{tab.label}</span>
+									{tab.id === 'bookings' && hasLiveBooking && (
+										<span
+											className='absolute right-3 top-2.5 size-2 rounded-full bg-ok ring-2 ring-surface'
+											role='img'
+											aria-label='Faol bron bor'
+										/>
+									)}
 								</Link>
 							</li>
 						)
-					}
-
-					return (
-						<li key={item.href}>
-							<Link
-								href={item.href}
-								className={`flex min-h-14 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${active ? 'text-brand' : 'text-ink-3'}`}
-							>
-								<span className='relative'>
-									<Icon
-										className={`size-5 ${active && item.href === '/favorites' ? 'fill-brand-50' : ''}`}
-									/>
-									{badge > 0 && (
-										<span className='absolute -right-2 -top-1.5 grid min-w-4 place-items-center rounded-full border-2 border-white bg-bad px-1 text-[9px] font-black leading-3.5 text-white'>
-											{badge > 9 ? '9+' : badge}
-										</span>
-									)}
-								</span>
-								<span>{item.label}</span>
-							</Link>
-						</li>
-					)
-				})}
-			</ul>
-		</nav>
+					})}
+				</ul>
+			</LiquidGlass>
+		</div>
 	)
 }

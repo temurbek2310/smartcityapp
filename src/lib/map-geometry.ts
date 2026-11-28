@@ -1,8 +1,17 @@
 import { UZBEKISTAN_BOUNDS, type Coordinate } from '@/lib/geo'
-import type { MapLine } from '@/lib/home-map'
 
 // Pure camera and overlay maths for CityMap, kept out of the component so it
 // can be tested without a map engine.
+
+export type MapLine = {
+	id: string
+	coordinates: [number, number][]
+	color: string
+	// Drawing order where lines overlap: higher is on top. Needed because a
+	// changed line is re-created, and a new polyline otherwise lands above
+	// the ones it should sit under.
+	zIndex?: number
+}
 
 export type LngLatBounds = {
 	southWest: [number, number]

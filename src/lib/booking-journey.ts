@@ -1,11 +1,6 @@
-import type {
-	QueueTicket,
-	Reservation,
-	ServiceBooking,
-	ServiceBookingKind,
-} from '@/lib/types'
+import type { Reservation } from '@/lib/types'
 
-// «What should I do next?» — answered once, for every booking detail page.
+// «What should I do next?» — answered once, for the parking detail page.
 //
 // Each page used to hardcode its own button row, so a parking booking two
 // hours away offered «Kirishni boshlash» as loudly as it would at the gate,
@@ -18,8 +13,7 @@ import type {
 // refresh — or a page left open across the threshold — lands on the same
 // answer without anything new in localStorage.
 
-// How long before a booking's start the customer counts as arriving. One
-// value for every kind, so parking, a table and a film all tip over together.
+// How long before a booking's start the customer counts as arriving.
 export const ARRIVAL_WINDOW_MINUTES = 30
 export const ARRIVAL_WINDOW_MS = ARRIVAL_WINDOW_MINUTES * 60_000
 
@@ -38,9 +32,6 @@ export type BookingActionId =
 	| 'exit' // parking: the exit QR sheet
 	| 'extend' // parking: extendReservation(+1h)
 	| 'receipt' // parking: the finished booking's receipt
-	| 'present' // service booking: its QR, large, for staff
-	| 'arrived' // queue: «Men keldim» — arriveQueueTicket(), called → arrived
-	| 'track' // queue: the organisation's live queue
 	| 'share'
 	| 'cancel'
 
@@ -52,9 +43,6 @@ const PRIMARY_ELIGIBLE: ReadonlySet<BookingActionId> = new Set([
 	'exit',
 	'extend',
 	'receipt',
-	'present',
-	'arrived',
-	'track',
 ])
 
 export type BookingJourney = {
@@ -69,35 +57,14 @@ export type BookingJourney = {
 	basis: 'time' | 'status'
 }
 
-export const ACTION_LABELS: Record<
-	Exclude<BookingActionId, 'present'>,
-	string
-> = {
+export const ACTION_LABELS: Record<BookingActionId, string> = {
 	directions: 'Yo‘nalish',
 	enter: 'Parkingga kirish',
 	exit: 'Parkingdan chiqish',
 	extend: '+1 soat',
 	receipt: 'Chekni ko‘rish',
-	arrived: 'Men keldim',
-	track: 'Navbatni kuzatish',
 	share: 'Ulashish',
 	cancel: 'Bronni bekor qilish',
-}
-
-// A queue hands out a talon, not a booking, so cancelling one is named after
-// what the customer is actually holding.
-export const QUEUE_CANCEL_LABEL = 'Talonni bekor qilish'
-
-// A film or an event is a ticket; a table or a clinic slot is a booking.
-const PRESENT_LABELS: Record<ServiceBookingKind, string> = {
-	table: 'Bronni ko‘rsatish',
-	clinic: 'Bronni ko‘rsatish',
-	cinema: 'Chiptani ko‘rsatish',
-	event: 'Chiptani ko‘rsatish',
-}
-
-export function presentActionLabel(kind: ServiceBookingKind) {
-	return PRESENT_LABELS[kind]
 }
 
 // Before the window, or inside it. Null when either instant cannot be read —
@@ -173,99 +140,5 @@ export function reservationJourney(
 			return journey('completed', 'status', ['receipt'], availability)
 		case 'cancelled':
 			return journey('cancelled', 'status', [], availability)
-	}
-}
-
-// --- Table, cinema, clinic, event -----------------------------------------
-// No check-in exists for these yet, so arriving means showing the code the
-// staff will scan. A booking persisted before startAt existed has no time to
-// read and simply keeps «Yo‘nalish» first.
-export function serviceBookingJourney(
-	booking: Pick<ServiceBooking, 'status' | 'startAt'>,
-	now: number | null,
-	availability: Availability,
-): BookingJourney {
-	if (booking.status === 'cancelled') {
-		return journey('cancelled', 'status', ['share'], availability)
-	}
-	if (booking.status === 'completed') {
-		return journey('completed', 'status', ['share'], availability)
-	}
-	const timed = arrivalStage(booking.startAt, now)
-	const stage = timed ?? 'upcoming'
-	return journey(
-		stage,
-		timed ? 'time' : 'status',
-		stage === 'arrival'
-			? ['present', 'directions', 'share', 'cancel']
-			: ['directions', 'present', 'share', 'cancel'],
-		availability,
-	)
-}
-
-// --- Queue ---------------------------------------------------------------
-// A live ticket has no start time; its clock is the estimate of when the
-// number comes up. The same window applies to it: far off, the customer still
-// has to get there; close, they are watching the line; called, «Men keldim»
-// checks them in; arrived, they are at the window and follow the queue until
-// the service is done. Only served and cancelled are over.
-//
-// A ticket booked ahead does have a start — its slot — and reads it the way a
-// table does: getting there leads until the arrival window opens, then the
-// line it is about to join. `now` is only needed for that case, and is
-// optional so a live ticket reads exactly as it always has.
-export function queueTicketJourney(
-	ticket: Pick<QueueTicket, 'status' | 'etaMinutes' | 'scheduledAt'>,
-	availability: Availability,
-	now: number | null = null,
-): BookingJourney {
-	switch (ticket.status) {
-		case 'scheduled': {
-			const timed = arrivalStage(ticket.scheduledAt, now)
-			const stage = timed ?? 'upcoming'
-			return journey(
-				stage,
-				timed ? 'time' : 'status',
-				stage === 'arrival'
-					? ['track', 'directions', 'share', 'cancel']
-					: ['directions', 'track', 'share', 'cancel'],
-				availability,
-			)
-		}
-		case 'waiting': {
-			const known = Number.isFinite(ticket.etaMinutes)
-			const stage =
-				known && ticket.etaMinutes <= ARRIVAL_WINDOW_MINUTES
-					? 'arrival'
-					: 'upcoming'
-			return journey(
-				stage,
-				known ? 'time' : 'status',
-				stage === 'arrival'
-					? ['track', 'directions', 'share', 'cancel']
-					: ['directions', 'track', 'share', 'cancel'],
-				availability,
-			)
-		}
-		case 'called':
-			return journey(
-				'active',
-				'status',
-				['arrived', 'directions', 'track', 'share', 'cancel'],
-				availability,
-			)
-		// Already standing at the window: no route left to take, and nothing
-		// to press but keep an eye on the line.
-		case 'arrived':
-			return journey(
-				'active',
-				'status',
-				['track', 'share', 'cancel'],
-				availability,
-			)
-		case 'served':
-			return journey('completed', 'status', ['share'], availability)
-		case 'cancelled':
-			return journey('cancelled', 'status', ['share'], availability)
 	}
 }

@@ -15,13 +15,13 @@ export function StructuredData() {
 		operatingSystem: 'Web, Android, iOS',
 
 		description:
-			'Oʻzbekistonda parking joylarini topish va bron qilish uchun smart parking platformasi.',
+			'Toshkentda parking topish, bron qilish va avtomobil marshrutini tuzish uchun ilova.',
 
 		inLanguage: 'uz',
 
 		areaServed: {
-			'@type': 'Country',
-			name: 'Uzbekistan',
+			'@type': 'City',
+			name: 'Tashkent',
 		},
 
 		offers: {

@@ -5,10 +5,10 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// The screen header City Goo puts on every secondary screen: back, title
+// The screen header the reference design puts on every secondary screen: back, title
 // over subtitle, one optional trailing action. Generalised out of
 // TransportHeader, which was this exact shape bound to one screen —
-// /parking, /queues and /news all need it too.
+// /parking and /transport both need it.
 export function AppBar({
 	title,
 	subtitle,

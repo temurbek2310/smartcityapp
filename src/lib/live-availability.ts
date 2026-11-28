@@ -2,7 +2,7 @@ import type { Parking } from '@/lib/types'
 
 // Demo data. data/parkings.ts holds a fixed availableSpaces, so without this
 // every "refresh" would leave the numbers exactly where they were and the
-// gesture would be theatre. City Goo solves it by mutating its PARKS array
+// gesture would be theatre. the reference design solves it by mutating its PARKS array
 // on pull-to-refresh; mutating a module-level constant makes render output
 // depend on history, so instead the jitter is a pure function of the lot and
 // a tick counter that the refresh gesture increments.

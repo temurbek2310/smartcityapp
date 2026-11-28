@@ -6,8 +6,7 @@ import type { Ref } from 'react'
 import type { Coordinate } from '@/lib/geo'
 import { TASHKENT_CENTER, UZBEKISTAN_BOUNDS } from '@/lib/geo'
 import { mapObjectKey, type MapObject, type MapSymbol } from '@/lib/map-objects'
-import type { MapLine } from '@/lib/home-map'
-import { cameraFrameKey, diffMapLines, mapLineSignature, type CameraFrame } from '@/lib/map-geometry'
+import { cameraFrameKey, diffMapLines, mapLineSignature, type CameraFrame, type MapLine } from '@/lib/map-geometry'
 
 type MapglModule = Awaited<ReturnType<typeof import('@2gis/mapgl').load>>
 type MapInstance = InstanceType<MapglModule['Map']>
@@ -45,6 +44,7 @@ export function CityMap({
 	viewportKey = '',
 	locateRevision = 0,
 	bottomPadding = 56,
+	pinStyle = 'tile',
 	className = 'h-full',
 }: {
 	objects: MapObject[]
@@ -63,6 +63,9 @@ export function CityMap({
 	viewportKey?: string
 	locateRevision?: number
 	bottomPadding?: number
+	// 'pill' prints the object's `pill` text (a parking's hourly price) on a
+	// rounded pin coloured by availability; objects without one keep the tile.
+	pinStyle?: 'tile' | 'pill'
 	className?: string
 }) {
 	const containerRef = useRef<HTMLDivElement>(null)
@@ -177,6 +180,40 @@ export function CityMap({
         z-index: ${selected ? '30' : '1'};
       `
 
+			if (pinStyle === 'pill' && object.pill) {
+				const pill = document.createElement('span')
+				pill.className = 'citygo-map-pin-bubble'
+				pill.textContent = object.pill
+				pill.style.cssText = `
+          display: inline-flex; align-items: center; height: 28px; padding: 0 10px;
+          border-radius: 14px; border: 2px solid #ffffff; background: ${object.color};
+          color: #ffffff; font: 700 12px/1 var(--font-sans); white-space: nowrap;
+          font-variant-numeric: tabular-nums; box-sizing: border-box; pointer-events: none;
+          transform-origin: 50% 100%;
+          transform: scale(${selected ? 1.14 : 1});
+          box-shadow: ${
+						selected
+							? `0 0 0 4px ${object.color}38, 0 8px 22px rgba(15,23,42,.34)`
+							: '0 4px 12px rgba(15,23,42,.26)'
+					};
+        `
+				outer.appendChild(pill)
+				outer.addEventListener('click', event => {
+					event.preventDefault()
+					event.stopPropagation()
+					onSelectRef.current?.(object)
+				})
+				// Width is text-driven; this estimate only centres the anchor.
+				next.push(
+					new mapgl.HtmlMarker(map, {
+						coordinates: [object.lng, object.lat],
+						html: outer,
+						anchor: [Math.round((object.pill.length * 7 + 24) / 2), 28],
+					}),
+				)
+				continue
+			}
+
 			const bubble = document.createElement('span')
 			bubble.className = 'citygo-map-pin-bubble'
 			bubble.style.cssText = `
@@ -228,7 +265,7 @@ export function CityMap({
 			next.forEach(marker => marker.destroy())
 			if (markersRef.current === next) markersRef.current = []
 		}
-	}, [objects, selectedKey, ready])
+	}, [objects, selectedKey, ready, pinStyle])
 
 	const fitted = useRef<string | null>(null)
 
@@ -445,19 +482,10 @@ const EMPTY_LINES: MapLine[] = []
 const GLYPHS: Record<MapSymbol, string> = {
 	place: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
 	parking: '<circle cx="12" cy="12" r="10"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
-	queue:
-		'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-	event:
-		'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
-	transit: '<rect x="5" y="3" width="14" height="16" rx="3"/><path d="M5 10h14M7 19v2M17 19v2"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/>',
-	metro: '<rect x="5" y="3" width="14" height="14" rx="4"/><path d="M5 10h14M8 17l-3 4M16 17l3 4"/>',
-	traffic: '<path d="m12 3 10 18H2L12 3Z"/><path d="M12 8v5M12 17h.01"/>',
-	bike: '<circle cx="5" cy="17" r="4"/><circle cx="19" cy="17" r="4"/><path d="m5 17 5-9 4 9h5l-4-12h-3M8 8h4"/>',
 	food: '<path d="M4 3v7a2 2 0 0 0 4 0V3M6 3v19M20 3c-4 3-4 9 0 9V3v19"/>',
 	shops: '<path d="M3 8h18l-2 13H5L3 8ZM8 8V6a4 4 0 0 1 8 0v2"/>',
 	health: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3Z"/>',
 	fun: '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6Z"/>',
-	camera: '<path d="M3 7h4l2-3h6l2 3h4v14H3V7Z"/><circle cx="12" cy="13" r="4"/>',
 }
 
 function glyph(kind: MapSymbol) {

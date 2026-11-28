@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .sw. Rendered as a real checkbox so it is reachable by
+// the reference design's .sw. Rendered as a real checkbox so it is reachable by
 // keyboard and announced correctly; the pill and knob are drawn over it.
 export function Switch({
 	checked,

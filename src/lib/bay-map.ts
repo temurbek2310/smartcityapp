@@ -1,7 +1,7 @@
 import { makeRandom, seededOrder, seedFor } from '@/lib/seeded-random'
 import type { Parking } from '@/lib/types'
 
-// City Goo's bayMap(): a deterministic floor plan for one level of a lot.
+// the reference design's bayMap(): a deterministic floor plan for one level of a lot.
 //
 // Deterministic matters twice over. The grid is rendered on the server and
 // again on the client, so a Math.random() layout would hydrate into a

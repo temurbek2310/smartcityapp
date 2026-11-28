@@ -20,25 +20,25 @@ describe('resolveNextPath', () => {
 	})
 
 	it('falls back when there is nothing to go back to', () => {
-		expect(resolveNextPath(null)).toBe('/home')
-		expect(resolveNextPath(undefined)).toBe('/home')
-		expect(resolveNextPath('')).toBe('/home')
+		expect(resolveNextPath(null)).toBe('/map')
+		expect(resolveNextPath(undefined)).toBe('/map')
+		expect(resolveNextPath('')).toBe('/map')
 	})
 
 	it('refuses absolute URLs', () => {
-		expect(resolveNextPath('https://evil.example')).toBe('/home')
-		expect(resolveNextPath('//evil.example')).toBe('/home')
+		expect(resolveNextPath('https://evil.example')).toBe('/map')
+		expect(resolveNextPath('//evil.example')).toBe('/map')
 	})
 
 	it('refuses backslashes, which some parsers fold into "/"', () => {
-		expect(resolveNextPath('/\\evil.example')).toBe('/home')
-		expect(resolveNextPath('/a\\b')).toBe('/home')
+		expect(resolveNextPath('/\\evil.example')).toBe('/map')
+		expect(resolveNextPath('/a\\b')).toBe('/map')
 	})
 
 	it('refuses /welcome so a stale link cannot loop the login flow', () => {
-		expect(resolveNextPath('/welcome')).toBe('/home')
-		expect(resolveNextPath('/welcome/step2')).toBe('/home')
-		expect(resolveNextPath('/welcome?next=/home')).toBe('/home')
+		expect(resolveNextPath('/welcome')).toBe('/map')
+		expect(resolveNextPath('/welcome/step2')).toBe('/map')
+		expect(resolveNextPath('/welcome?next=/home')).toBe('/map')
 	})
 
 	it('does not treat a path merely starting with "welcome" as the login route', () => {

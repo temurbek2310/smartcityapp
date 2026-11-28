@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+	formatCountdown,
 	formatDate,
 	formatDateTime,
 	formatDistance,
@@ -95,5 +96,17 @@ describe('formatDuration', () => {
 
 	it('clamps negatives to zero so an expired timer does not count up', () => {
 		expect(formatDuration(-5000)).toBe('00:00:00')
+	})
+})
+
+describe('formatCountdown', () => {
+	it('prints mm:ss under an hour and h:mm:ss beyond it', () => {
+		expect(formatCountdown(42 * 60_000 + 5_000)).toBe('42:05')
+		expect(formatCountdown(59_000)).toBe('00:59')
+		expect(formatCountdown(3_600_000 + 2 * 60_000 + 3_000)).toBe('1:02:03')
+	})
+
+	it('never goes negative', () => {
+		expect(formatCountdown(-5000)).toBe('00:00')
 	})
 })

@@ -1,10 +1,8 @@
-import { CircleParking, MapPin, Ticket, type LucideIcon } from 'lucide-react'
+import { CircleParking, MapPin, type LucideIcon } from 'lucide-react'
 
-import { EVENTS } from '@/data/events'
 import { PLACES } from '@/data/places'
-import { getQueueOrgByPlace } from '@/data/queue-orgs'
 import { distanceKm, type Coordinate } from '@/lib/geo'
-import { formatUZS } from '@/lib/format'
+import { formatNumber, formatUZS } from '@/lib/format'
 import type { Parking, PlaceCategory } from '@/lib/types'
 import { searchMatches } from '@/lib/search'
 
@@ -12,9 +10,12 @@ import { searchMatches } from '@/lib/search'
 // own catalog and its own sort; the map is the one surface that has to show
 // them side by side, so the union lives here rather than inside the screen.
 
-export type MapCatalogKind = 'place' | 'parking' | 'queue' | 'event'
-export type MapObjectKind = MapCatalogKind | 'transit' | 'traffic' | 'bike'
-export type MapSymbol = MapObjectKind | 'food' | 'shops' | 'health' | 'fun' | 'camera' | 'metro'
+// V1 plots parkings. Places are the destination catalog the route picker
+// searches; they are not drawn on the map. (Queue, event, transit, traffic and
+// bike objects are archived — see docs/FUTURE_FEATURES.md.)
+export type MapCatalogKind = 'place' | 'parking'
+export type MapObjectKind = MapCatalogKind
+export type MapSymbol = MapObjectKind | 'food' | 'shops' | 'health' | 'fun'
 
 export type MapObject = {
 	kind: MapObjectKind
@@ -27,6 +28,8 @@ export type MapObject = {
 	// The short pill on the pin, when the object has a number worth reading
 	// from the map itself.
 	tag: string | null
+	// The compact hourly price a pill pin prints (parkings only).
+	pill?: string | null
 	lat: number
 	lng: number
 	distanceKm: number
@@ -42,21 +45,12 @@ export type MapObject = {
 	parkingId: string | null
 }
 
-export const MAP_CATEGORIES: { id: MapCatalogKind | 'all'; label: string }[] = [
-	{ id: 'all', label: 'Barchasi' },
-	{ id: 'place', label: 'Joylar' },
-	{ id: 'parking', label: 'Parkinglar' },
-	{ id: 'queue', label: 'Navbatlar' },
-	{ id: 'event', label: 'Voqealar' },
-]
-
 const BRAND = '#6c47e0'
-const EVENT = '#7c3aed'
 const OK = '#12b76a'
 const WARN = '#f79009'
 const BAD = '#f04438'
 
-// City Goo's freeColorHex(): ≥30% free reads comfortable, ≥15% tight.
+// the reference design's freeColorHex(): ≥30% free reads comfortable, ≥15% tight.
 function freeColor(percent: number) {
 	if (percent >= 30) return OK
 	if (percent >= 15) return WARN
@@ -81,7 +75,7 @@ function placeObjects(origin: Coordinate | undefined): MapObject[] {
 		color: BRAND,
 		symbol: (['food', 'shops', 'health', 'fun'] as string[]).includes(place.category)
 			? place.category as MapSymbol : 'place',
-		href: `/home?place=${place.id}`,
+		href: `/map?target=${mapObjectKey({ kind: 'place', id: place.id })}`,
 		parkingId: place.parkingId ?? null,
 	}))
 }
@@ -103,6 +97,7 @@ function parkingObjects(
 			address: parking.address,
 			meta: `${parking.totalSpaces} dan ${parking.availableSpaces} bo‘sh · ${formatUZS(parking.pricePerHour)}/soat`,
 			tag: parking.availableSpaces > 0 ? `${parking.availableSpaces} joy` : 'TO‘LA',
+			pill: `${formatNumber(Math.round(parking.pricePerHour / 1000))} ming`,
 			lat: parking.lat,
 			lng: parking.lng,
 			distanceKm: origin ? distanceKm(origin, parking) : 0,
@@ -114,49 +109,11 @@ function parkingObjects(
 	})
 }
 
-// Events have no address of their own — they borrow the venue's parking, the
-// way City Goo's EV_GEO borrows the venue's coordinates.
-function eventObjects(
-	parkings: Parking[],
-	origin: Coordinate | undefined,
-): MapObject[] {
-	return EVENTS.flatMap(event => {
-		const parking = parkings.find(item => item.id === event.parkingId)
-		if (!parking) return []
-
-		return [
-			{
-				kind: 'event' as const,
-				id: event.id,
-				title: event.title,
-				subtitle: event.category,
-				address: event.place,
-				meta: `${event.when}, ${event.time} · ${event.price}`,
-				tag: event.time,
-				// Nudged off the lot so the event pin and its parking pin do not
-				// land on the same pixel.
-				lat: parking.lat + 0.0016,
-				lng: parking.lng + 0.0016,
-				distanceKm: origin ? distanceKm(origin, parking) : 0,
-				icon: Ticket,
-				color: EVENT,
-				href: `/home?event=${event.id}`,
-				parkingId: parking.id,
-			},
-		]
-	})
-}
-
-// A queue desk is a venue first (QueueOrg.placeId, 1:1), so it has no pin of
-// its own — a second marker on the same spot was the same place drawn
-// twice. «Navbatlar» is the places that keep a live queue.
 export function inMapCategory(
 	object: Pick<MapObject, 'kind' | 'id'>,
 	category: MapCatalogKind | 'all',
 ) {
 	if (category === 'all') return true
-	if (category === 'queue')
-		return object.kind === 'place' && Boolean(getQueueOrgByPlace(object.id))
 	return object.kind === category
 }
 
@@ -176,7 +133,7 @@ export function buildMapObjects({
 	placeCategory?: PlaceCategory
 }): MapObject[] {
 	const all = [
-		...(category === 'all' || category === 'place' || category === 'queue'
+		...(category === 'all' || category === 'place'
 			? placeObjects(origin).filter(object =>
 				inMapCategory(object, category) &&
 				(!city || city === 'Toshkent') && (placeCategory === 'all' ||
@@ -184,9 +141,6 @@ export function buildMapObjects({
 			: []),
 		...(category === 'all' || category === 'parking'
 			? parkingObjects(parkings.filter(parking => !city || parking.city === city), origin)
-			: []),
-		...(category === 'all' || category === 'event'
-			? eventObjects(parkings.filter(parking => !city || parking.city === city), origin)
 			: []),
 	]
 

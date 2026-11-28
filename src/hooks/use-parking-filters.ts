@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { migrateLegacyKeys, PARKING_FILTERS_KEY } from '@/lib/account-storage'
 import { parkingAvailability } from '@/lib/availability'
 import { distanceKm, type Coordinate } from '@/lib/geo'
 import type { Parking } from '@/lib/types'
@@ -77,7 +78,7 @@ export const LOAD_BANDS: { id: LoadBand; label: string; tone: string }[] = [
 export const PRICE_CEILINGS = [3000, 5000, 8000, 10000, 12000]
 export const DISTANCE_CEILINGS_KM = [0.3, 0.6, 1, 2, 5]
 
-const STORAGE_KEY = 'citygoo-parking-filters'
+const STORAGE_KEY = PARKING_FILTERS_KEY
 
 function bandOf(parking: Parking): Exclude<LoadBand, 'all'> {
 	if (parking.availableSpaces <= 0) return 'full'
@@ -140,11 +141,12 @@ export function useParkingFilters(parkings: Parking[], origin: Coordinate) {
 	const [showPrices, setShowPrices] = useState(false)
 	const [advanced, setAdvanced] = useState<AdvancedFilters>(EMPTY_ADVANCED)
 
-	// Read after mount, so the first client render still matches the server —
-	// the pattern use-place-favorites established.
+	// Read after mount, so the first client render still matches the server
+	// (SSR markup).
 	useEffect(() => {
 		const timer = window.setTimeout(() => {
 			try {
+				migrateLegacyKeys(window.localStorage)
 				const raw = window.localStorage.getItem(STORAGE_KEY)
 				if (!raw) return
 				const saved = JSON.parse(raw)

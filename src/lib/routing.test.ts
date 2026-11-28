@@ -13,7 +13,6 @@ import {
 	routeVariant,
 	REAL_ROUTING_MODES,
 	type RealRoute,
-	type TransitLeg,
 	type RouteRequest,
 } from '@/lib/routing'
 
@@ -55,8 +54,8 @@ describe('routeRequestKey', () => {
 		expect(routeRequestKey(moved)).not.toBe(routeRequestKey(request()))
 	})
 
-	it('differs by mode', () => {
-		expect(routeRequestKey(request({ mode: 'walk' }))).not.toBe(routeRequestKey(request()))
+	it('leads with the mode', () => {
+		expect(routeRequestKey(request()).startsWith('car:')).toBe(true)
 	})
 
 	it('differs by destination, and by direction', () => {
@@ -168,54 +167,14 @@ describe('parseRouteResult', () => {
 	})
 })
 
-describe('parseRouteResult — public transport legs', () => {
-	const WALK: TransitLeg = {
-		type: 'walk', durationSeconds: 300, distanceMeters: 400,
-		geometry: [[69.27968, 41.31108], [69.2787, 41.3115]],
-		lineInfo: null, fromStop: null, toStop: null, stopCount: null,
-	}
-	const RIDE: TransitLeg = {
-		type: 'ride', durationSeconds: 1020, distanceMeters: 6300,
-		geometry: [[69.2787, 41.3115], [69.21938, 41.33983]],
-		lineInfo: { vehicle: 'metro', name: 'Chilonzor yo‘li', color: '#e90101' },
-		fromStop: 'Amir Temur xiyoboni', toStop: 'Bunyodkor', stopCount: 3,
-	}
-	const METRO: RealRoute = { ...REAL, mode: 'metro', transitLegs: [WALK, RIDE] }
-
-	it('metro is a real routing mode now', () => {
-		expect(REAL_ROUTING_MODES).toContain('metro')
+describe('parseRouteResult — modes', () => {
+	it('car is the only real routing mode in V1', () => {
+		expect([...REAL_ROUTING_MODES]).toEqual(['car'])
 	})
 
-	it('round-trips a metro route with its legs', () => {
-		expect(parseRouteResult(JSON.parse(JSON.stringify(METRO)))).toEqual(METRO)
-	})
-
-	it('a road route carries no legs', () => {
-		expect(parseRouteResult(JSON.parse(JSON.stringify(REAL)))).not.toHaveProperty('transitLegs')
-	})
-
-	it('legs are all-or-nothing: one broken leg fails the whole route', () => {
-		for (const broken of [
-			{ ...RIDE, geometry: [[1, 2]] },
-			{ ...RIDE, lineInfo: null },
-			{ ...RIDE, lineInfo: { vehicle: 'rocket', name: '1', color: null } },
-			{ ...WALK, type: 'teleport' },
-			{ ...WALK, durationSeconds: -1 },
-		]) {
-			expect(parseRouteResult({ ...METRO, transitLegs: [WALK, broken] })).toEqual(routeUnavailable('upstream'))
-		}
-	})
-
-	it('a metro route without legs, or with walking only, is not a route', () => {
-		expect(parseRouteResult({ ...METRO, transitLegs: undefined })).toEqual(routeUnavailable('upstream'))
-		expect(parseRouteResult({ ...METRO, transitLegs: [] })).toEqual(routeUnavailable('upstream'))
-		expect(parseRouteResult({ ...METRO, transitLegs: [WALK] })).toEqual(routeUnavailable('upstream'))
-	})
-
-	it('drops a line colour that is not a plain hex value', () => {
-		const odd = { ...RIDE, lineInfo: { ...RIDE.lineInfo, color: 'url(javascript:x)' } }
-		const parsed = parseRouteResult({ ...METRO, transitLegs: [WALK, odd] }) as RealRoute
-		expect(parsed.transitLegs?.[1].lineInfo?.color).toBeNull()
+	it('refuses a route for an archived mode rather than reading it as a car', () => {
+		for (const mode of ['walk', 'scooter', 'metro'])
+			expect(parseRouteResult({ ...REAL, mode })).toEqual(routeUnavailable('upstream'))
 	})
 })
 

@@ -37,7 +37,7 @@ const slides = [
 	{
 		icon: MapPinned,
 		title: 'Parkingni tez toping',
-		text: "Uzbekistan bo'ylab SmartCity parkinglari, narx va bo'sh joylarni bitta joyda ko'ring.",
+		text: "Toshkentda manzil yaqinidagi parking, narx va bo'sh joylarni bitta joyda ko'ring.",
 	},
 	{
 		icon: QrCode,
@@ -132,7 +132,7 @@ function WelcomeView() {
 							<Icon className='size-11' />
 						</div>
 						<p className='mt-8 text-[11px] font-bold uppercase tracking-[.2em] text-brand-100'>
-							MVP · Uzbekistan
+							V1 · Toshkent
 						</p>
 						<h1 className='mt-3 text-[34px] font-black leading-[1.1] tracking-[-0.02em]'>
 							{current.title}

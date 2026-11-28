@@ -41,7 +41,7 @@ export function parkingAvailability(parking: Parking): ParkingAvailability {
 }
 
 // The inverse reading of the same number: how *loaded* a place is, banded
-// the way City Goo's loadColor() does. parkingAvailability() above answers
+// the way the reference design's loadColor() does. parkingAvailability() above answers
 // "can I park here" from free spaces; this answers "how busy is this hour"
 // from an occupancy percentage, and drives both forecast bar charts.
 export function occupancyTone(percent: number) {

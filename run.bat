@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 echo.
 echo ==============================
-echo        SmartCity MVP v1.0
+echo                SmartCity V1
 echo ==============================
 echo.
 

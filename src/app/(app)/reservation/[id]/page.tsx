@@ -87,7 +87,7 @@ export default function ReservationPage() {
 						reservation.status === 'active' ? 'Parking sessiyasi faol' : 'Bron'
 					}
 					subtitle={parking.name}
-					onBack={() => router.push('/bookings')}
+					onBack={() => router.push('/parking')}
 				/>
 				{children}
 			</div>
@@ -312,7 +312,7 @@ export default function ReservationPage() {
 					block
 					onClick={() => {
 						cancelReservation(reservation.id)
-						router.push('/bookings')
+						router.push('/parking')
 					}}
 				>
 					<X className='size-4' /> {ACTION_LABELS.cancel}

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { EVENTS } from '@/data/events'
 import { PARKINGS } from '@/data/parkings'
 import { PLACES } from '@/data/places'
-import { QUEUE_ORGS, getQueueOrg } from '@/data/queue-orgs'
 import { bookingRows } from '@/lib/bookings'
 import { TASHKENT_CENTER } from '@/lib/geo'
 import {
@@ -14,7 +12,7 @@ import {
 } from '@/lib/navigation'
 import { resolveRouteEndpoint } from '@/lib/route-endpoints'
 import { TRANSPORT_MODES } from '@/lib/transport'
-import type { QueueTicket, Reservation, ServiceBooking } from '@/lib/types'
+import type { Reservation } from '@/lib/types'
 
 const BASE = 'https://smartcity.local'
 
@@ -74,62 +72,6 @@ describe('destinationIdFrom · places', () => {
 	})
 })
 
-describe('destinationIdFrom · queue organisations', () => {
-	it('sends a desk that names a place to that place', () => {
-		const org = getQueueOrg('coffee-lab')!
-		expect(org.placeId).toBe('coffee-lab')
-		expect(destinationIdFrom({ from: 'queueOrg', orgId: org.id })).toBe(
-			'place:coffee-lab',
-		)
-		// The queue and the venue are one destination, reached either way.
-		expect(destinationIdFrom({ from: 'queueOrg', orgId: org.id })).toBe(
-			destinationIdFrom({ from: 'place', placeId: 'coffee-lab' }),
-		)
-	})
-
-	it('sends every desk to its own place — none is left without one', () => {
-		for (const org of QUEUE_ORGS) {
-			const point = endpointFor({ from: 'queueOrg', orgId: org.id })
-			expect(destinationIdFrom({ from: 'queueOrg', orgId: org.id })).toBe(
-				`place:${org.placeId}`,
-			)
-			expect([point?.lat, point?.lng]).toEqual([org.lat, org.lng])
-		}
-	})
-
-	it('resolves every organisation to somewhere real, and nothing otherwise', () => {
-		for (const org of QUEUE_ORGS)
-			expect(endpointFor({ from: 'queueOrg', orgId: org.id })).not.toBeNull()
-		expect(destinationIdFrom({ from: 'queueOrg', orgId: 'closed-office' })).toBeNull()
-	})
-})
-
-describe('destinationIdFrom · service bookings', () => {
-	it('resolves a table booking back to the restaurant it was made at', () => {
-		// The one thing this has to get right: a Basilic Cafe reservation is
-		// directions to Basilic Cafe, never to whichever venue sorts first.
-		expect(destinationIdFrom({ from: 'serviceBooking', refId: 'basilic-cafe' })).toBe(
-			'place:basilic-cafe',
-		)
-		expect(endpointFor({ from: 'serviceBooking', refId: 'coffee-lab' })?.title).toBe(
-			'Coffee Lab',
-		)
-	})
-
-	it('sends an event ticket to the lot the event is anchored to', () => {
-		// An event's map pin is nudged off its venue so two markers do not
-		// overlap, so it is not a position to drive to; its parking is real.
-		const event = EVENTS[0]
-		expect(destinationIdFrom({ from: 'serviceBooking', refId: event.id })).toBe(
-			`parking:${event.parkingId}`,
-		)
-	})
-
-	it('offers no destination for a booking whose venue is gone', () => {
-		expect(destinationIdFrom({ from: 'serviceBooking', refId: 'deleted-venue' })).toBeNull()
-	})
-})
-
 describe('bookingRows destinations', () => {
 	const reservation: Reservation = {
 		id: 'r1', parkingId: 'tashkent-city', userPhone: '+998900000000',
@@ -137,43 +79,13 @@ describe('bookingRows destinations', () => {
 		durationHours: 2, pricePerHour: 5000, estimatedTotal: 10000,
 		status: 'active', createdAt: '2026-09-20T09:00:00.000Z',
 	}
-	const ticket: QueueTicket = {
-		id: 't1', orgId: 'coffee-lab', serviceId: 'table', number: 'A-14',
-		position: 3, initialPosition: 5, etaMinutes: 12, initialEtaMinutes: 20,
-		windowNumber: 1, notify: true, status: 'waiting',
-		createdAt: '2026-09-20T09:00:00.000Z',
-	}
-	const table: ServiceBooking = {
-		id: 's1', kind: 'table', refId: 'basilic-cafe', title: 'Basilic Cafe',
-		subtitle: '2 kishi · 19:00', code: 'TB-001', whenLabel: 'Bugun, 19:00',
-		status: 'active', createdAt: '2026-09-20T09:00:00.000Z',
-	}
-	const orphan: ServiceBooking = { ...table, id: 's2', refId: 'deleted-venue' }
-
-	const rows = bookingRows({
-		reservations: [reservation],
-		queueTickets: [ticket],
-		serviceBookings: [table, orphan],
-	})
+	const rows = bookingRows({ reservations: [reservation] })
 	const byId = Object.fromEntries(rows.map(row => [row.id, row]))
 
 	it('points a parking booking at its own lot, even mid-session', () => {
 		expect(byId.r1.destinationId).toBe('parking:tashkent-city')
 	})
 
-	it('points a queue ticket at the venue the number was taken at', () => {
-		expect(byId.t1.destinationId).toBe('place:coffee-lab')
-	})
-
-	it('points a table booking at the restaurant that was booked', () => {
-		expect(byId.s1.destinationId).toBe('place:basilic-cafe')
-	})
-
-	it('leaves a booking with an unresolvable venue without a route', () => {
-		// The detail sheet reads this: no destination means no directions
-		// button, rather than a button that goes somewhere else.
-		expect(byId.s2.destinationId).toBeUndefined()
-	})
 })
 
 describe('routeHref', () => {
@@ -186,7 +98,7 @@ describe('routeHref', () => {
 	})
 
 	it('passes every other destination through as its map-object key', () => {
-		const url = parse(routeHref({ mode: 'walk', destinationId: 'place:coffee-lab' }))
+		const url = parse(routeHref({ mode: 'car', destinationId: 'place:coffee-lab' }))
 		expect(url.searchParams.get('target')).toBe('place:coffee-lab')
 		expect(url.searchParams.get('parkingId')).toBeNull()
 	})
@@ -194,8 +106,8 @@ describe('routeHref', () => {
 	it('invents no destination when the caller has none', () => {
 		expect(routeHref()).toBe('/transport')
 		expect(routeHref({ destinationId: null })).toBe('/transport')
-		const url = parse(routeHref({ mode: 'metro' }))
-		expect(url.searchParams.get('mode')).toBe('metro')
+		const url = parse(routeHref({ mode: 'car' }))
+		expect(url.searchParams.get('mode')).toBe('car')
 		expect(url.searchParams.get('target')).toBeNull()
 		expect(url.searchParams.get('parkingId')).toBeNull()
 	})
@@ -211,18 +123,18 @@ describe('routeHref', () => {
 describe('route URL round trip', () => {
 	it('restores mode, destination and origin after a refresh', () => {
 		const href = routeHref({
-			mode: 'scooter',
+			mode: 'car',
 			destinationId: 'place:coffee-lab',
 			originId: 'airport',
 		})
 		expect(roundTrip(href)).toEqual({
-			mode: 'scooter',
+			mode: 'car',
 			destinationId: 'place:coffee-lab',
 			originId: 'airport',
 		})
 	})
 
-	it.each(['parking:amir-temur', 'place:coffee-lab', 'queue:davlat-xizmat', 'magic-city'])(
+	it.each(['parking:amir-temur', 'place:coffee-lab', 'magic-city'])(
 		'round-trips %s back to the same point',
 		id => {
 			const back = roundTrip(routeHref({ mode: 'car', destinationId: id }))
@@ -243,11 +155,11 @@ describe('route URL round trip', () => {
 	})
 
 	it('keeps the mode across a change of destination', () => {
-		const first = roundTrip(routeHref({ mode: 'walk', destinationId: 'place:coffee-lab' }))
+		const first = roundTrip(routeHref({ mode: 'car', destinationId: 'place:coffee-lab' }))
 		const second = roundTrip(
 			routeHref({ mode: first.mode, destinationId: 'parking:eco-park' }),
 		)
-		expect(second.mode).toBe('walk')
+		expect(second.mode).toBe('car')
 		expect(second.destinationId).toBe('parking:eco-park')
 	})
 
@@ -257,7 +169,9 @@ describe('route URL round trip', () => {
 			destinationId: null,
 			originId: null,
 		})
-		// An unusable mode is dropped, not coerced into a route to somewhere.
-		expect(roundTrip('/transport?mode=bus').mode).toBeNull()
+		// An unusable mode is dropped, not coerced into a route to somewhere —
+		// including the archived V1 modes.
+		for (const mode of ['bus', 'walk', 'metro', 'scooter'])
+			expect(roundTrip(`/transport?mode=${mode}`).mode).toBeNull()
 	})
 })

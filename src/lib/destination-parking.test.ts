@@ -5,13 +5,13 @@ import {
 	DESTINATION_PARKING_LABEL,
 	NEARBY_PARKING_LABEL,
 	destinationParkingFor,
+	destinationParkingsFor,
 } from '@/lib/destination-parking'
 import { bookingRows, reservationStatusLabel } from '@/lib/bookings'
 import { TASHKENT_CENTER } from '@/lib/geo'
 import { destinationIdFrom } from '@/lib/navigation'
 import { reservationHref } from '@/lib/reservation'
 import { resolveRouteEndpoint } from '@/lib/route-endpoints'
-import { TRANSPORT_MODES, type TransportMode } from '@/lib/transport'
 import type { Reservation } from '@/lib/types'
 
 function endpoint(source: Parameters<typeof destinationIdFrom>[0]) {
@@ -35,10 +35,9 @@ function reservation(parkingId: string, status: Reservation['status']): Reservat
 
 function suggest(
 	destination = coffeeLab,
-	mode: TransportMode = 'car',
 	reservations: Reservation[] = [],
 ) {
-	return destinationParkingFor({ destination, mode, reservations })
+	return destinationParkingFor({ destination, reservations })
 }
 
 describe('when a nearby parking is worth offering', () => {
@@ -55,23 +54,6 @@ describe('when a nearby parking is worth offering', () => {
 		expect(suggest()?.parking.id).not.toBe(coffeeLab.placeId)
 		expect(coffeeLab.title).toBe('Coffee Lab')
 	})
-
-	it.each(TRANSPORT_MODES.filter(mode => mode.id !== 'car').map(mode => mode.id))(
-		'offers nothing to someone arriving by %s',
-		mode => {
-			expect(suggest(coffeeLab, mode)).toBeNull()
-		},
-	)
-
-	it.each(TRANSPORT_MODES.map(mode => mode.id))(
-		'still shows a parking destination to someone arriving by %s',
-		mode => {
-			// The mode rule is about whether a *recommendation* is useful. The
-			// destination is the destination however you travel to it, and its
-			// booking state has to stay reachable.
-			expect(suggest(registan, mode)?.kind).toBe('destination')
-		},
-	)
 
 	it('offers no second car park when the destination is already one', () => {
 		const result = suggest(registan)
@@ -109,13 +91,13 @@ describe('the walking context', () => {
 		// the nearest lot is a guess, and a guess that far away is not a
 		// recommendation.
 		const remote = { ...coffeeLab, parkingId: null, lat: 39.6, lng: 66.9 }
-		expect(destinationParkingFor({ destination: remote, mode: 'car', reservations: [] })).toBeNull()
+		expect(destinationParkingFor({ destination: remote, reservations: [] })).toBeNull()
 	})
 
 	it('trusts a pairing the catalog states, however far apart', () => {
 		// A declared parkingId is curated data, not a nearest-lot guess.
 		const declared = { ...coffeeLab, lat: 41.6, lng: 69.6 }
-		expect(destinationParkingFor({ destination: declared, mode: 'car', reservations: [] })?.parking.id)
+		expect(destinationParkingFor({ destination: declared, reservations: [] })?.parking.id)
 			.toBe('amir-temur')
 	})
 })
@@ -123,26 +105,26 @@ describe('the walking context', () => {
 describe('a booking the customer already holds', () => {
 	it('is found for the suggested lot, whichever live status it has', () => {
 		for (const status of ['reserved', 'active'] as const) {
-			const result = suggest(coffeeLab, 'car', [reservation('amir-temur', status)])
+			const result = suggest(coffeeLab, [reservation('amir-temur', status)])
 			expect(result?.reservation?.status).toBe(status)
 		}
 	})
 
 	it('ignores a finished or cancelled one, so booking is offered again', () => {
 		for (const status of ['completed', 'cancelled'] as const) {
-			const result = suggest(coffeeLab, 'car', [reservation('amir-temur', status)])
+			const result = suggest(coffeeLab, [reservation('amir-temur', status)])
 			expect(result?.reservation).toBeUndefined()
 		}
 	})
 
 	it('ignores a live booking for some other lot', () => {
 		const other = PARKINGS.find(parking => parking.id !== 'amir-temur')!
-		expect(suggest(coffeeLab, 'car', [reservation(other.id, 'active')])?.reservation)
+		expect(suggest(coffeeLab, [reservation(other.id, 'active')])?.reservation)
 			.toBeUndefined()
 	})
 
 	it('matches on the parking id rather than on the destination', () => {
-		const result = suggest(registan, 'car', [reservation('samarkand-registan', 'reserved')])
+		const result = suggest(registan, [reservation('samarkand-registan', 'reserved')])
 		expect(result?.reservation?.parkingId).toBe('samarkand-registan')
 	})
 })
@@ -163,7 +145,7 @@ describe('the wording', () => {
 
 describe('the destination parking a customer has already booked', () => {
 	const held = (status: Reservation['status']) =>
-		suggest(registan, 'car', [reservation('samarkand-registan', status)])
+		suggest(registan, [reservation('samarkand-registan', status)])
 
 	it.each(['reserved', 'active'] as const)(
 		'detects the live %s booking for that exact lot',
@@ -201,7 +183,6 @@ describe('the destination parking a customer has already booked', () => {
 		const magicCityParking = endpoint({ from: 'parking', parkingId: 'magic-city' })
 		const result = destinationParkingFor({
 			destination: magicCityParking,
-			mode: 'car',
 			reservations: [reservation('samarkand-registan', 'reserved')],
 		})
 		expect(result?.parking.id).toBe('magic-city')
@@ -214,12 +195,50 @@ describe('the destination parking a customer has already booked', () => {
 
 	it('names the state in the words the rest of the app uses', () => {
 		expect(reservationStatusLabel('reserved')).toBe(
-			bookingRows({ reservations: [reservation('samarkand-registan', 'reserved')],
-				queueTickets: [], serviceBookings: [] })[0].statusLabel,
+			bookingRows({ reservations: [reservation('samarkand-registan', 'reserved')] })[0].statusLabel,
 		)
 		expect(reservationStatusLabel('active')).toBe(
-			bookingRows({ reservations: [reservation('samarkand-registan', 'active')],
-				queueTickets: [], serviceBookings: [] })[0].statusLabel,
+			bookingRows({ reservations: [reservation('samarkand-registan', 'active')] })[0].statusLabel,
 		)
 	})
 })
+
+describe('destinationParkingsFor', () => {
+	const list = (destination = coffeeLab, reservations: Reservation[] = [], limit?: number) =>
+		destinationParkingsFor({ destination, reservations, limit })
+
+	it('leads with the single suggestion destinationParkingFor makes', () => {
+		expect(list()[0]).toEqual(suggest())
+	})
+
+	it('adds the nearest others, closest first, never more than the limit', () => {
+		const result = list()
+		expect(result.length).toBeLessThanOrEqual(3)
+		expect(new Set(result.map(item => item.parking.id)).size).toBe(result.length)
+		const walks = result.slice(1).map(item => item.walkKm!)
+		expect(walks).toEqual([...walks].sort((a, b) => a - b))
+		expect(list(coffeeLab, [], 1)).toHaveLength(1)
+	})
+
+	it('keeps the lot first when the destination is itself a lot', () => {
+		const result = list(registan)
+		expect(result[0].kind).toBe('destination')
+		expect(result[0].parking.id).toBe('samarkand-registan')
+		for (const item of result.slice(1)) {
+			expect(item.kind).toBe('nearby')
+			expect(item.walkMinutes).toBeGreaterThan(0)
+		}
+	})
+
+	it('offers nothing for a place with no lot within walking distance', () => {
+		const remote = { ...coffeeLab, parkingId: null, lat: 39.6, lng: 66.9 }
+		expect(list(remote)).toEqual([])
+	})
+
+	it('carries a live booking on whichever entry it belongs to', () => {
+		const result = list(coffeeLab, [reservation('amir-temur', 'reserved')])
+		expect(result.find(item => item.parking.id === 'amir-temur')?.reservation?.status)
+			.toBe('reserved')
+	})
+})
+

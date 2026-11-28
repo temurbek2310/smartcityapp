@@ -17,7 +17,7 @@ import { formatTime, formatUZS } from '@/lib/format'
 import { reservationQrPayload, reservationReference } from '@/lib/booking-qr'
 import type { Reservation } from '@/lib/types'
 
-// City Goo pins the live booking to the top of the parking screen so the
+// the reference design pins the live booking to the top of the parking screen so the
 // code, the bay and the three things you might do to it are reachable
 // without navigating away. Reads the same reservations the Bron tab does —
 // there is no second store.

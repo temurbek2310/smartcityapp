@@ -4,8 +4,7 @@ import type { SmartCityState } from '@/lib/types'
 
 // Logout, account deletion and the demo reset all end this person's use of the device, and
 // with no backend to restore anything, both would destroy a live booking for
-// good — a parking QR, an active session the car needs to leave the lot, a
-// queue ticket, a table. So all three are refused while anything is live, by
+// good — a parking QR, an active session the car needs to leave the lot. So all three are refused while anything is live, by
 // the same rule, and none offers a way round it.
 //
 // These decide; the store's resetDemo() stays the unconditional primitive

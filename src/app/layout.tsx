@@ -7,7 +7,7 @@ import { StructuredData } from '@/components/seo/structured-data'
 import { AppProvider } from '@/context/app-context'
 import { LocationProvider } from '@/context/location-context'
 
-// City Goo's typeface. next/font self-hosts the files, so there is no
+// App typeface. next/font self-hosts the files, so there is no
 // request to Google at runtime and nothing for the service worker to miss.
 //
 // `latin` is the right subset even though the copy is Uzbek: Uzbek Latin
@@ -33,23 +33,22 @@ export const metadata: Metadata = {
 	metadataBase: new URL(siteUrl),
 
 	title: {
-		default: 'SmartCity — Smart Parking in Uzbekistan',
+		default: 'SmartCity — Toshkentda parking va avtomobil marshruti',
 		template: '%s | SmartCity',
 	},
 
 	description:
-		'SmartCity — O‘zbekistonda parking topish, bo‘sh joylarni ko‘rish, oldindan bron qilish va parking sessiyasini boshqarish uchun smart parking platformasi.',
+		'SmartCity — Toshkent haydovchilari uchun: avtomobil marshruti (2GIS), manzil yaqinidagi parkingni topish, bron qilish, parking taymeri, QR va chek.',
 
 	applicationName: 'SmartCity',
 
 	keywords: [
 		'SmartCity',
-		'parking Uzbekistan',
 		'parking Toshkent',
 		'Toshkent parking',
 		'avtoturargoh',
+		'avtomobil marshruti',
 		'parking bron qilish',
-		'smart parking',
 		'bo‘sh parking',
 	],
 
@@ -97,17 +96,17 @@ export const metadata: Metadata = {
 
 		siteName: 'SmartCity',
 
-		title: 'SmartCity — Smart Parking in Uzbekistan',
+		title: 'SmartCity — Toshkentda parking va avtomobil marshruti',
 
 		description:
-			'Parking toping, bo‘sh joylarni tekshiring, bron qiling va parking sessiyangizni SmartCity orqali boshqaring.',
+			'Toshkentda manzilingiz yaqinidagi parkingni toping, bron qiling va avtomobil marshrutini 2GIS orqali tuzing.',
 
 		images: [
 			{
 				url: '/og/smartcity-og.png',
 				width: 1200,
 				height: 630,
-				alt: 'SmartCity Smart Parking Uzbekistan',
+				alt: 'SmartCity — Toshkent parking va marshrut',
 			},
 		],
 	},
@@ -115,10 +114,10 @@ export const metadata: Metadata = {
 	twitter: {
 		card: 'summary_large_image',
 
-		title: 'SmartCity — Smart Parking in Uzbekistan',
+		title: 'SmartCity — Toshkentda parking va avtomobil marshruti',
 
 		description:
-			'O‘zbekistonda parking topish va bron qilish uchun smart platforma.',
+			'Toshkentda parking topish, bron qilish va avtomobil marshrutini tuzish uchun ilova.',
 
 		images: ['/og/smartcity-og.png'],
 	},

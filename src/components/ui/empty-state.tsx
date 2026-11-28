@@ -4,7 +4,7 @@ import Link from 'next/link'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's empty card: icon, what is missing, and one way to fix it.
+// the reference design's empty card: icon, what is missing, and one way to fix it.
 // Every Favorites tab, the bookings list and the parking list share it,
 // so the action is required — an empty state with no exit is a dead end.
 export function EmptyState({

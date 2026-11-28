@@ -3,7 +3,6 @@
 import { ExternalLink, LocateFixed, MapPin, RotateCw, Route as RouteIcon, TriangleAlert } from 'lucide-react'
 
 import { CarRouteStatus } from '@/components/transport/car-route-status'
-import { TransitRouteStatus } from '@/components/transport/transit-route-status'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { RealRoute } from '@/lib/routing'
@@ -27,7 +26,7 @@ function OpenIn2Gis({ href }: { href: string }) {
 	)
 }
 
-// What /transport says about a real-routed mode (car, walking, scooter, metro)
+// What /transport says about a real-routed mode (the car)
 // whose route is not simply "there": loading, unavailable, or waiting for a
 // real origin. Sits where the route's numbers would be read from, so the "—"
 // in the summary is explained right above it. There is deliberately no
@@ -35,10 +34,8 @@ function OpenIn2Gis({ href }: { href: string }) {
 // of a real route.
 //
 // For a route that *is* there, this row is where the route is named as
-// 2GIS's — and where «2GIS’da ochish» lives when there is a hand-off. The
-// scooter has none, so it gets no button. For the car it is followed by
-// 2GIS's alternatives and maneuvers (CarRouteStatus); for metro, by the
-// journey's legs (TransitRouteStatus).
+// 2GIS's — and where «2GIS’da ochish» lives. It is followed by 2GIS's
+// alternatives and maneuvers (CarRouteStatus).
 export function RouteStatus({
 	mode,
 	route,
@@ -56,7 +53,8 @@ export function RouteStatus({
 	navigateHref: string | null
 	locating: boolean
 	onLocate: () => void
-	onPickOrigin: () => void
+	// Offered only where the screen has somewhere to pick a start from.
+	onPickOrigin?: () => void
 	// The car's full 2GIS answer and which of its routes is on screen.
 	carRoutes?: { route: RealRoute; selectedIndex: number; onSelect: (index: number) => void }
 }) {
@@ -77,15 +75,7 @@ export function RouteStatus({
 				{navigateHref && <OpenIn2Gis href={navigateHref} />}
 			</Card>
 		)
-		if (mode === 'metro' && route.route.transitLegs) {
-			return (
-				<div className='space-y-3'>
-					{summary}
-					<TransitRouteStatus legs={route.route.transitLegs} />
-				</div>
-			)
-		}
-		if (mode !== 'car' || !carRoutes) return summary
+		if (!carRoutes) return summary
 		return (
 			<div className='space-y-3'>
 				{summary}
@@ -127,9 +117,11 @@ export function RouteStatus({
 					<Button variant='primary' size='sm' disabled={locating} onClick={onLocate}>
 						<LocateFixed className='size-3.5' /> Joylashuvni aniqlash
 					</Button>
-					<Button size='sm' onClick={onPickOrigin}>
-						<MapPin className='size-3.5' /> Boshlanish joyi
-					</Button>
+					{onPickOrigin && (
+						<Button size='sm' onClick={onPickOrigin}>
+							<MapPin className='size-3.5' /> Boshlanish joyi
+						</Button>
+					)}
 				</div>
 			</Card>
 		)

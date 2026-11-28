@@ -1,8 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 
-import { DEMO_DESTINATIONS } from '@/data/demo-transport'
+import { DEMO_DESTINATIONS } from '@/data/destinations'
 import { getParking, PARKINGS } from '@/data/parkings'
-import { getQueueOrg } from '@/data/queue-orgs'
 import { distanceKm, type Coordinate } from '@/lib/geo'
 import { FALLBACK_CENTRE } from '@/lib/location'
 import { buildMapObjects, mapObjectKey, type MapCatalogKind } from '@/lib/map-objects'
@@ -11,7 +10,7 @@ import type { TransportMode } from '@/lib/transport'
 
 // What every route on this screen and every «Yo‘nalish» in the app points
 // at. One shape, whatever the customer was looking at when they asked for
-// directions — a lot, a café, a queue desk or their own position.
+// directions — a lot, a café or their own position.
 export type RouteEndpointKind = 'me' | 'saved' | MapCatalogKind
 
 export type RouteEndpoint = Coordinate & {
@@ -30,8 +29,6 @@ export type RouteEndpoint = Coordinate & {
 	// customer's position and never leaves the app as one.
 	approximate: boolean
 }
-
-const QUEUE_PREFIX = 'queue:'
 
 export function nearestParking(point: Coordinate) {
 	return [...PARKINGS].sort((a, b) => distanceKm(point, a) - distanceKm(point, b))[0]
@@ -52,55 +49,10 @@ export function resolveRouteEndpoint(id: string, position: Coordinate | null, gp
 		return { lat: point.lat, lng: point.lng, id, kind: 'saved', title: saved.title,
 			address: saved.address ?? '', parkingId: parking?.id ?? null, placeId: null, approximate: false }
 	}
-	// Queue desks lost their own pin to the place they belong to; a saved route
-	// or a link still written as 'queue:<org>' goes to that place.
-	if (id.startsWith(QUEUE_PREFIX)) {
-		const org = getQueueOrg(id.slice(QUEUE_PREFIX.length))
-		const place = org ? resolveRouteEndpoint(`place:${org.placeId}`, position, gpsLabel) : null
-		return place ? { ...place, id } : null
-	}
 	const object = buildMapObjects({ parkings: PARKINGS }).find(item => mapObjectKey(item) === id)
 	return object ? { lat: object.lat, lng: object.lng, id, kind: object.kind as MapCatalogKind,
 		title: object.title, address: object.address, parkingId: object.parkingId,
 		placeId: object.kind === 'place' ? object.id : null, approximate: false } : null
-}
-
-// --- Saved routes ---------------------------------------------------------
-// A saved route keeps its endpoint ids; its labels are worked out again each
-// time it is shown. 'me' is always «Mening joylashuvim» — what it means at the
-// moment of saving («aniqlanmoqda…», the demo centre) is not part of the route.
-export const MY_LOCATION_TITLE = 'Mening joylashuvim'
-
-// Labels older saves froze from the location state of the moment.
-const TRANSIENT_ME_LABELS = new Set([
-	'Joriy joylashuvingiz (GPS)',
-	'Joylashuv aniqlanmoqda…',
-	'Toshkent markazi (demo joylashuv)',
-	'Joylashuv aniqlanmagan',
-	'Toshkent markazi — taxminiy ko‘rinish',
-])
-
-export function routeEndpointLabel(id: string): string | null {
-	if (id === 'me') return MY_LOCATION_TITLE
-	const point = resolveRouteEndpoint(id, null)
-	return point ? [point.title, point.address].filter(Boolean).join(', ') : null
-}
-
-// What a saved route reads as in Favorites. Ids win; a record from before
-// ids were stored — or one whose place has left the catalog — keeps the text
-// it was saved with, except a frozen location status, which becomes the
-// stable «Mening joylashuvim».
-export function savedRouteLabels(route: {
-	from: string
-	to: string
-	originId?: string
-	destinationId?: string
-}) {
-	const stored = (text: string) => (TRANSIENT_ME_LABELS.has(text) ? MY_LOCATION_TITLE : text)
-	return {
-		from: (route.originId && routeEndpointLabel(route.originId)) || stored(route.from),
-		to: (route.destinationId && routeEndpointLabel(route.destinationId)) || stored(route.to),
-	}
 }
 
 export type DestinationOption = {
@@ -180,15 +132,11 @@ export function destinationOptions({
 // installed; with the app, the phone hands the same link to it.
 const TWO_GIS_ROUTE_BASE = 'https://2gis.ru/routeSearch/rsType'
 
-// Only the route types 2GIS documents: car, ctx (public transport),
-// pedestrian and taxi. It has no scooter type, and passing car or pedestrian
-// instead would open a route for a different vehicle under a scooter label,
-// so scooter has no hand-off and stays inside SmartCity.
+// 2GIS's documented route type for a car. (Public transport 'ctx' and
+// 'pedestrian' hand-offs belong to the archived non-car modes — see
+// docs/FUTURE_FEATURES.md.)
 const TWO_GIS_ROUTE_TYPE: Record<TransportMode, string | null> = {
 	car: 'car',
-	metro: 'ctx',
-	scooter: null,
-	walk: 'pedestrian',
 }
 
 export function supportsExternalNavigation(mode: TransportMode) {

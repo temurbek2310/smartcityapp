@@ -17,7 +17,7 @@ import {
 } from '@/lib/occupancy-forecast'
 import type { Parking } from '@/lib/types'
 
-// City Goo's "Прогноз заполняемости": pick a lot, read the day as bars, and
+// the reference design's "Прогноз заполняемости": pick a lot, read the day as bars, and
 // get one sentence telling you when to turn up. The numbers are demo data
 // derived from each lot's peakProfile — labelled, because a forecast that
 // looks measured but is not would be worse than none.

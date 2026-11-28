@@ -1,2 +1,7 @@
 import { redirect } from "next/navigation";
-export default function IndexPage() { redirect("/welcome"); }
+
+// The map is the front door. A signed-out visitor is bounced from there to
+// /welcome by AuthGate, with ?next= so they come straight back.
+export default function IndexPage() {
+  redirect("/map");
+}

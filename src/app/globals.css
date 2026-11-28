@@ -1,69 +1,237 @@
 @import "tailwindcss";
 
-/* City Goo's :root, ported onto Tailwind 4's theme system.
+/* the reference design's :root, ported onto Tailwind 4's theme system.
  *
  * A token only mints utilities if its first segment names a Tailwind
  * namespace (--color-*, --radius-*, --shadow-*, --font-*, --text-*, ...),
  * and reusing a name Tailwind already ships silently redefines every
- * existing use of it. City Goo's --r-lg is 18px where Tailwind's
+ * existing use of it. the reference design's --r-lg is 18px where Tailwind's
  * rounded-lg is 8px, so the radii and shadows below take their own names
  * rather than re-rounding 4,500 lines of existing markup. Every colour
  * name here is new, so nothing is overridden.
  *
- * Font weights are deliberately absent: City Goo uses 650 and 750, which
+ * Font weights are deliberately absent: the reference design uses 650 and 750, which
  * Tailwind has no scale step for, and --font-* / --font-weight-* both mint
  * `font-x` utilities and would collide. Use font-[750] instead. */
 @theme {
+  /* Legacy — remove after screen migration */
   --color-brand: #6c47e0;
   --color-brand-600: #5b37cc;
   --color-brand-100: #ede7fe;
   --color-brand-50: #f5f1ff;
 
-  --color-canvas: #f3f4f8;
+  /* Legacy — remove after screen migration */
   --color-card: #ffffff;
   --color-card-2: #f7f8fc;
   --color-line: #eaecf2;
   --color-line-2: #e1e4ed;
 
-  --color-ink: #0f172a;
-  --color-ink-2: #475069;
-  --color-ink-3: #8a91a6;
-
-  --color-ok: #12b76a;
+  /* Legacy — remove after screen migration
+   * (--color-canvas / -ink* / -ok / -warn now live in the HIG block below.) */
   --color-ok-bg: #e7f8f0;
-  --color-warn: #f79009;
   --color-warn-bg: #fef4e5;
   --color-bad: #f04438;
   --color-bad-bg: #feecea;
   --color-info: #2e90fa;
   --color-info-bg: #e8f2fe;
-  /* Fourth occupancy band, between warn and bad — City Goo's loadColor(). */
+  /* Fourth occupancy band, between warn and bad — the reference design's loadColor(). */
   --color-load-high: #f97316;
   --color-star: #fdb022;
 
-  --radius-card: 14px;
+  /* Legacy — remove after screen migration */
   --radius-card-lg: 18px;
   --radius-card-xl: 24px;
-  --radius-sheet: 26px;
-
   --shadow-card: 0 1px 2px rgb(16 24 40 / .04), 0 4px 14px rgb(16 24 40 / .06);
-  --shadow-sheet: 0 8px 30px rgb(16 24 40 / .16);
 
   --spacing-nav: 76px;
+
+  /* ── Apple HIG tokens ────────────────────────────────────────────────
+   * Radii and shadows are plain @theme (not inline) so `.dark` can
+   * override the shadow vars at runtime. These names replace the older
+   * --radius-card (14px), --radius-sheet (26px) and --shadow-sheet. */
+  --radius-chip: 9999px;
+  --radius-control: 12px;
+  --radius-button: 14px;
+  --radius-card: 18px;
+  --radius-sheet: 24px;
+
+  --shadow-float: 0 8px 24px rgb(0 0 0 / .12), 0 1px 3px rgb(0 0 0 / .08);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / .14), 0 -1px 2px rgb(0 0 0 / .06);
+  --shadow-pin: 0 3px 8px rgb(0 0 0 / .28), 0 1px 2px rgb(0 0 0 / .18);
 }
 
-/* next/font defines these on <html>, so they resolve at use site rather
- * than being inlined — which is what `inline` is for. */
+/* Colours point at the semantic vars in :root / .dark below, so `inline`
+ * (utilities read var(--ink-primary) directly) is what lets dark mode swap
+ * them without regenerating CSS. next/font vars resolve at the use site
+ * for the same reason. */
 @theme inline {
-  --font-sans: var(--font-inter), "SF Pro Display", -apple-system,
-    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-mono-face), ui-monospace, "SF Mono", "Roboto Mono",
-    monospace;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-2: var(--bg-surface-secondary);
+  --color-elevated: var(--bg-elevated);
+
+  --color-ink: var(--ink-primary);
+  --color-ink-2: var(--ink-secondary);
+  --color-ink-3: var(--ink-tertiary);
+  --color-ink-inv: var(--ink-inverse);
+
+  --color-hairline: var(--border-hairline);
+  --color-hairline-strong: var(--border-strong);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+
+  --color-ok: var(--status-available);
+  --color-ok-soft: var(--status-available-soft);
+  --color-warn: var(--status-limited);
+  --color-warn-soft: var(--status-limited-soft);
+  --color-danger: var(--status-full);
+  --color-danger-soft: var(--status-full-soft);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "SF Pro Display", var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", var(--font-mono-face), "Roboto Mono",
+    Menlo, monospace;
 }
+
+/* Dark mode is class-driven (`.dark` on <html>). Nothing toggles it yet:
+ * layout.tsx still declares colorScheme: 'light'. The tokens are ready for
+ * when a theme switch lands. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Surfaces */
+  --bg-canvas: #F2F2F7;
+  --bg-surface: #FFFFFF;
+  --bg-surface-secondary: #F9F9FB;
+  --bg-elevated: #FFFFFF;
+  --bg-glass: rgba(255, 255, 255, 0.78);
+  --bg-glass-heavy: rgba(255, 255, 255, 0.90);
+
+  /* Ink & borders */
+  --ink-primary: #111113;
+  --ink-secondary: #5A5A62;
+  --ink-tertiary: #8E8E93;
+  --ink-inverse: #FFFFFF;
+  --border-hairline: rgba(17, 17, 19, 0.08);
+  --border-strong: rgba(17, 17, 19, 0.16);
+
+  /* Semantic */
+  --accent: #007AFF;
+  --accent-hover: #0066D6;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --status-available: #24A148;
+  --status-available-soft: rgba(36, 161, 72, 0.12);
+  --status-limited: #D97706;
+  --status-limited-soft: rgba(217, 119, 6, 0.12);
+  --status-full: #DC2626;
+  --status-full-soft: rgba(220, 38, 38, 0.10);
+
+  /* Sheet geometry & motion */
+  --sheet-radius: 24px;
+  --sheet-peek: 148px;
+  --sheet-half: 48dvh;
+  --sheet-full: 88dvh;
+  --sheet-grabber-color: rgba(60, 60, 67, 0.3);
+  --ease-ios-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Floating bottom dock: 60px tall, 12px off the edge. --dock-clearance is
+   * how much room a map sheet leaves above the screen's bottom so its peek
+   * never sits behind the dock. */
+  --dock-h: 60px;
+  --dock-gap: 12px;
+  --dock-clearance: calc(var(--dock-h) + var(--dock-gap) * 2 + env(safe-area-inset-bottom, 0px));
+
   --background: #e2e8f0;
   --foreground: #0f172a;
+}
+
+.dark {
+  --bg-canvas: #000000;
+  --bg-surface: #1C1C1E;
+  --bg-surface-secondary: #2C2C2E;
+  --bg-elevated: #242426;
+  --bg-glass: rgba(28, 28, 30, 0.76);
+  --bg-glass-heavy: rgba(28, 28, 30, 0.90);
+
+  --ink-primary: #F5F5F7;
+  --ink-secondary: #A1A1A6;
+  --ink-tertiary: #6E6E73;
+  --ink-inverse: #FFFFFF;
+  --border-hairline: rgba(245, 245, 247, 0.10);
+  --border-strong: rgba(245, 245, 247, 0.20);
+
+  --accent: #0A84FF;
+  --accent-hover: #409CFF;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --status-available: #30D158;
+  --status-available-soft: rgba(48, 209, 88, 0.16);
+  --status-limited: #FF9F0A;
+  --status-limited-soft: rgba(255, 159, 10, 0.16);
+  --status-full: #FF453A;
+  --status-full-soft: rgba(255, 69, 58, 0.16);
+
+  --sheet-grabber-color: rgba(235, 235, 245, 0.3);
+  --shadow-float: 0 8px 24px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .4);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / .55), 0 -1px 2px rgb(0 0 0 / .4);
+  --shadow-pin: 0 3px 8px rgb(0 0 0 / .6), 0 1px 2px rgb(0 0 0 / .45);
+}
+
+/* ── Glass ──────────────────────────────────────────────────────────────
+ * The universal fallback and the base look. <LiquidGlass> renders exactly
+ * this on SSR, in browsers without SVG-in-backdrop-filter, and whenever the
+ * user asks for reduced motion / transparency. */
+.glass-panel {
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 0.5px solid var(--border-hairline);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel { background: var(--bg-glass-heavy); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel {
+    background: var(--bg-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The refracting lens layer inside <LiquidGlass>: absolute, behind the
+ * content, never intercepts pointers — so the 2GIS canvas underneath keeps
+ * receiving pan/zoom through any gap. z-index -1 inside the wrapper's own
+ * `isolate` stacking context paints it above the wrapper background but below
+ * its in-flow children, so children need no extra wrapper element. */
+.lg-lens {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Wrapper for the refracting lens. In @layer components so a caller's
+ * `absolute` / `fixed` utility (floating map controls) still wins over the
+ * `relative` default instead of racing it on source order. */
+@layer components {
+  .lg-host { position: relative; isolation: isolate; }
+
+  /* Invisible 44×44 minimum hit area for compact controls (HIG touch
+   * target) without changing their visual size or layout. */
+  .hit-44 { position: relative; }
+  .hit-44::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -76,6 +244,7 @@ body {
 }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
+/* Legacy — remove after screen migration */
 .citygo-map-root { font-family: var(--font-sans); }
 
 @keyframes slide-up {
@@ -85,13 +254,13 @@ button, a { touch-action: manipulation; }
 .animate-slide-up,
 .animate-fade-up { animation: slide-up .24s ease both; }
 
-/* City Goo sheet motion: .sheet slides in over .3s cubic-bezier(.32,.72,0,1)
+/* the reference design sheet motion: .sheet slides in over .3s cubic-bezier(.32,.72,0,1)
    from translateY(102%), its scrim fades in over .22s. */
 @keyframes sheet-up {
   from { transform: translateY(102%); }
   to { transform: none; }
 }
-.animate-sheet-up { animation: sheet-up .3s cubic-bezier(.32, .72, 0, 1) both; }
+.animate-sheet-up { animation: sheet-up .3s var(--ease-ios-sheet) both; }
 
 @keyframes scrim-in {
   from { opacity: 0; }
@@ -99,6 +268,7 @@ button, a { touch-action: manipulation; }
 }
 .animate-scrim-in { animation: scrim-in .22s ease both; }
 
+/* Legacy — remove after screen migration (citygo-* utilities below) */
 .citygo-pressable { transition: transform .12s ease; }
 .citygo-pressable:active { transform: scale(.975); }
 .citygo-tile:active > span { transform: scale(.92); }
@@ -160,13 +330,14 @@ button, a { touch-action: manipulation; }
   .animate-sheet-up, .animate-scrim-in { animation: none; }
 }
 
-/* City Goo toast (.toast / .toast.on) reproduced 1:1 — same ink background,
+/* the reference design toast (.toast / .toast.on) reproduced 1:1 — same ink background,
    14px radius, 12/14 padding, 13.5px/600 text, 10px gap, --sh-lg shadow and
    the translateY(160%) .28s cubic-bezier(.32,.72,0,1) slide with the
    visibility delay that keeps it out of the a11y tree while hidden.
-   Two adaptations: City Goo's absolute 400px device frame becomes SmartCity's
+   Two adaptations: the reference design's absolute 400px device frame becomes SmartCity's
    centered app shell, and the home-indicator safe area is added to its
    calc(var(--nav-h) + 14px) offset so the toast clears the bottom nav. */
+/* Legacy — remove after screen migration */
 .citygo-toast {
   position: fixed;
   left: 16px;
@@ -184,7 +355,7 @@ button, a { touch-action: manipulation; }
   padding: 12px 14px;
   font-size: 13.5px;
   font-weight: 600;
-  box-shadow: var(--shadow-sheet);
+  box-shadow: var(--shadow-float);
   transform: translateY(160%);
   opacity: 0;
   visibility: hidden;

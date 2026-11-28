@@ -324,11 +324,19 @@ describe('honest labels and markers', () => {
 })
 
 describe('screens do not request location on open', () => {
-	it.each(['home', 'map', 'parking', 'transport'])('/%s', screen => {
+	it.each(['map', 'parking'])('/%s', screen => {
 		const page = readFileSync(join(process.cwd(), `src/app/(app)/${screen}/page.tsx`), 'utf8')
 		// A request is only ever a handler; no effect may start one.
 		expect(page).not.toMatch(/useEffect\(\(\) => \{\s*(locate|requestLocation)\(\)/)
 		expect(page).not.toContain('useUserLocation')
 		expect(page).toContain('useLocation()')
+	})
+
+	// /home and /transport only forward to the map, which owns location.
+	it.each(['home', 'transport'])('/%s only redirects', screen => {
+		const page = readFileSync(join(process.cwd(), `src/app/(app)/${screen}/page.tsx`), 'utf8')
+		expect(page).toContain("redirect(")
+		expect(page).not.toContain('requestLocation')
+		expect(page).not.toContain('useLocation')
 	})
 })

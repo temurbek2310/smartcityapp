@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { UZBEKISTAN_BOUNDS } from '@/lib/geo'
-import type { MapLine } from '@/lib/home-map'
+import type { MapLine } from '@/lib/map-geometry'
 import {
 	boundsOfPoints,
 	cameraFrameKey,

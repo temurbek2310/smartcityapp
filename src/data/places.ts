@@ -8,11 +8,6 @@ import type { Place } from '@/lib/types'
 //
 // Places are demo content; the parking each one points at is real, and every
 // action on a place routes through that parking.
-//
-// This is also the master record for every queue desk: QUEUE_ORGS names a
-// place and reads its title, address and position from here. «Bank
-// xizmatlari» and «Ipoteka Bank», «Avtoservis «Master»» and «Avto Servis
-// Plus» used to be the same venue under two names; each is one place now.
 export const PLACES: Place[] = [
 	{
 		id: 'coffee-lab',

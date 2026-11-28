@@ -14,7 +14,7 @@ export default function AppNotFound() {
 				Bu sahifa mavjud emas yoki o‘chirilgan bo‘lishi mumkin.
 			</p>
 			<Link
-				href='/home'
+				href='/map'
 				className='mt-5 flex h-11 items-center rounded-xl bg-brand px-5 text-[13px] font-black text-white'
 			>
 				Bosh sahifaga qaytish

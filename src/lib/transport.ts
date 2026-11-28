@@ -1,30 +1,23 @@
 import type { LucideIcon } from 'lucide-react'
-import { Bike, Car, Footprints, TrainFront } from 'lucide-react'
+import { Car } from 'lucide-react'
 
-// Shared between the Home mode strip and the /transport page so both read
-// the same four modes instead of keeping two copies in sync by hand.
-export type TransportMode = 'car' | 'metro' | 'scooter' | 'walk'
+// V1 routes by car only. Metro, scooter and walking are archived — see
+// docs/FUTURE_FEATURES.md. The type stays a union-in-waiting (a single member)
+// so every `mode` field in the routing stack keeps its name and V2 can widen
+// it without touching call sites.
+export type TransportMode = 'car'
 
-// No travel time lives here. A duration belongs to a route, and these four
-// entries know nothing about where the customer is going — the Home strip
-// used to print a fixed «15 daq» per mode with no destination behind it.
-// Times come from lib/eta, measured against the destination actually picked.
+// No travel time lives here. A duration belongs to a route, and this entry
+// knows nothing about where the customer is going.
 export const TRANSPORT_MODES: {
 	id: TransportMode
 	label: string
 	icon: LucideIcon
-}[] = [
-	{ id: 'car', label: 'Avto', icon: Car },
-	{ id: 'metro', label: 'Metro', icon: TrainFront },
-	{ id: 'scooter', label: 'Skuter', icon: Bike },
-	{ id: 'walk', label: 'Piyoda', icon: Footprints },
-]
+}[] = [{ id: 'car', label: 'Avto', icon: Car }]
 
-// What a route opens on when nobody has chosen yet — every «Yo‘nalish» link,
-// and /transport itself when the link carries no ?mode=. One constant so the
-// two can never disagree about where a trip starts.
+// What a route opens on when nobody has chosen yet.
 export const DEFAULT_TRANSPORT_MODE: TransportMode = 'car'
 
 export function isTransportMode(value: string | null): value is TransportMode {
-	return value === 'car' || value === 'metro' || value === 'scooter' || value === 'walk'
+	return value === 'car'
 }

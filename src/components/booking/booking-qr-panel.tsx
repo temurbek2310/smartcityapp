@@ -21,8 +21,6 @@ const SIZES = { inline: 180, large: 220 } as const
 // What each family asks the customer to do with it.
 export const QR_INSTRUCTIONS = {
 	reservation: 'Kodni kirishda ko‘rsating. Internetsiz ham ishlaydi.',
-	queue: 'Talonni oynada ko‘rsating. Internetsiz ham ishlaydi.',
-	booking: 'Kodni joyida ko‘rsating. Internetsiz ham ishlaydi.',
 } as const
 
 export function BookingQrPanel({

@@ -7,7 +7,6 @@ import {
 	MapPin,
 	SlidersHorizontal,
 	Tag,
-	TriangleAlert,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -23,6 +22,7 @@ import { ParkingFiltersSheet } from '@/components/parking/parking-filters-sheet'
 import { AppBar } from '@/components/ui/app-bar'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -32,7 +32,6 @@ import { SearchField } from '@/components/ui/search-field'
 import { SectionHeader } from '@/components/ui/section-header'
 import { Toast } from '@/components/ui/toast'
 import { useApp } from '@/context/app-context'
-import { NEWS } from '@/data/news'
 import { PARKINGS } from '@/data/parkings'
 import { useDirections } from '@/hooks/use-directions'
 import { useToast } from '@/hooks/use-toast'
@@ -48,7 +47,15 @@ import { useRefreshSignal } from '@/components/ui/pull-to-refresh'
 import { LocationNotice } from '@/components/location/location-notice'
 import { useLocation } from '@/context/location-context'
 import { FALLBACK_CENTRE } from '@/lib/location'
+import { bookingRows, type BookingRowStatus } from '@/lib/bookings'
 import { isLiveReservation } from '@/lib/reservation'
+
+const BOOKING_TONE: Record<BookingRowStatus, BadgeTone> = {
+	active: 'brand',
+	upcoming: 'info',
+	done: 'ok',
+	cancelled: 'gray',
+}
 
 export default function ParkingListPage() {
 	const router = useRouter()
@@ -84,16 +91,9 @@ export default function ParkingListPage() {
 		[reservations],
 	)
 
-	// A closure the user cannot see from here is the feed failing to earn its
-	// place. If one names a lot currently on screen, say so above the list.
-	const roadAlert = useMemo(() => {
-		const visible = new Set(results.map(item => item.parking.id))
-		return NEWS.find(
-			item =>
-				item.category === 'road' &&
-				item.affectedParkingIds.some(id => visible.has(id)),
-		)
-	}, [results])
+	// «Bronlarim»: every reservation, live ones first. This is the only list of
+	// them, so it is also the way back to a past booking's receipt.
+	const myBookings = useMemo(() => bookingRows({ reservations }), [reservations])
 
 	// Only ever a parking the filters actually left on screen. Reading it back
 	// out of `results` is what stops a pin selected before a filter changed
@@ -257,25 +257,6 @@ export default function ParkingListPage() {
 					))}
 				</HorizontalRail>
 
-				{roadAlert && (
-					<div className='px-4'>
-						<Link
-							href='/news?tab=roads'
-							className='flex items-start gap-3 rounded-card-lg bg-warn-bg p-3'
-						>
-							<TriangleAlert className='size-[18px] shrink-0 text-warn' />
-							<span className='min-w-0 flex-1'>
-								<span className='block text-[13px] font-bold text-ink'>
-									{roadAlert.title}
-								</span>
-								<span className='mt-0.5 block text-[11.5px] text-ink-2'>
-									{roadAlert.summary}
-								</span>
-							</span>
-						</Link>
-					</div>
-				)}
-
 				{activeReservation && (
 					<div className='px-4'>
 						<ActiveBookingBanner
@@ -322,19 +303,40 @@ export default function ParkingListPage() {
 							icon={CircleParking}
 							title='Parking topilmadi'
 							text='Filtrlarni yumshatib ko‘ring yoki boshqa manzilni qidiring.'
-							href='/home'
+							href='/map'
 							action='Bosh sahifa'
 						/>
 					)}
 				</div>
 
-				{/* City Goo's «Показать все на карте» — the list's way into the
+				{/* the reference design's «Показать все на карте» — the list's way into the
 				    full map screen. */}
 				<div className='px-4'>
 					<Button variant='primary' block onClick={() => router.push('/map')}>
 						<MapPin className='size-[18px]' /> Hammasini xaritada ko‘rish
 					</Button>
 				</div>
+
+				{myBookings.length > 0 && (
+					<div className='space-y-3 px-4 pt-1'>
+						<SectionHeader title='Bronlarim' count={myBookings.length} />
+						{myBookings.map(row => (
+							<Link key={row.id} href={row.href} className='block'>
+								<Card>
+									<div className='flex items-center justify-between gap-2'>
+										<p className='truncate text-[14px] font-extrabold text-ink'>{row.title}</p>
+										<Badge tone={BOOKING_TONE[row.status]}>{row.statusLabel}</Badge>
+									</div>
+									<p className='mt-1 text-[12px] text-ink-3'>{row.whenLabel} · {row.subtitle}</p>
+									<p className='mt-1 flex justify-between text-[12px] text-ink-3'>
+										<span className='font-mono'>{row.codeLabel}: {row.code}</span>
+										<span className='font-bold text-ink'>{row.amountLabel}</span>
+									</p>
+								</Card>
+							</Link>
+						))}
+					</div>
+				)}
 
 				<div className='px-4 pt-1'>
 					<OccupancyForecastCard

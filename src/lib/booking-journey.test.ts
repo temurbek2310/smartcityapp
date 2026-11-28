@@ -8,10 +8,7 @@ import {
 	ARRIVAL_WINDOW_MINUTES,
 	ARRIVAL_WINDOW_MS,
 	arrivalStage,
-	presentActionLabel,
-	queueTicketJourney,
 	reservationJourney,
-	serviceBookingJourney,
 } from '@/lib/booking-journey'
 import { routeHref } from '@/lib/navigation'
 
@@ -134,135 +131,6 @@ describe('parking', () => {
 	})
 })
 
-describe('service bookings', () => {
-	const table = { status: 'active' as const, startAt: START }
-
-	it('F: a table two hours early leads with Yo‘nalish', () => {
-		const journey = serviceBookingJourney(table, at(-120), dest)
-		expect(journey.stage).toBe('upcoming')
-		expect(journey.primary).toBe('directions')
-		expect(journey.secondary).toEqual(['present', 'share', 'cancel'])
-	})
-
-	it('G: near the time leads with showing the booking', () => {
-		const journey = serviceBookingJourney(table, at(-10), dest)
-		expect(journey.stage).toBe('arrival')
-		expect(journey.primary).toBe('present')
-		expect(journey.secondary).toEqual(['directions', 'share', 'cancel'])
-	})
-
-	it('K/L: cinema follows the same window with its own wording', () => {
-		expect(serviceBookingJourney(table, at(-45), dest).primary).toBe(
-			'directions',
-		)
-		expect(serviceBookingJourney(table, at(-5), dest).primary).toBe('present')
-		expect(presentActionLabel('cinema')).toBe('Chiptani ko‘rsatish')
-		expect(presentActionLabel('event')).toBe('Chiptani ko‘rsatish')
-		expect(presentActionLabel('table')).toBe('Bronni ko‘rsatish')
-		expect(presentActionLabel('clinic')).toBe('Bronni ko‘rsatish')
-	})
-
-	it('keeps Yo‘nalish first for a booking stored without a start time', () => {
-		for (const startAt of [undefined, 'garbage']) {
-			const journey = serviceBookingJourney(
-				{ status: 'active', startAt },
-				at(0),
-				dest,
-			)
-			expect(journey.basis).toBe('status')
-			expect(journey.primary).toBe('directions')
-		}
-	})
-
-	it('offers nothing operational once completed or cancelled', () => {
-		for (const status of ['completed', 'cancelled'] as const) {
-			const journey = serviceBookingJourney({ status, startAt: START }, at(0), dest)
-			expect(journey.primary).toBeNull()
-			expect(journey.secondary).toEqual(['share'])
-		}
-	})
-})
-
-describe('queue tickets', () => {
-	it('H: a long wait leads with Yo‘nalish', () => {
-		const journey = queueTicketJourney({ status: 'waiting', etaMinutes: 45 }, dest)
-		expect(journey.stage).toBe('upcoming')
-		expect(journey.primary).toBe('directions')
-		expect(journey.secondary).toContain('track')
-	})
-
-	it('J: close to the turn leads with Navbatni kuzatish', () => {
-		const journey = queueTicketJourney(
-			{ status: 'waiting', etaMinutes: ARRIVAL_WINDOW_MINUTES },
-			dest,
-		)
-		expect(journey.stage).toBe('arrival')
-		expect(journey.primary).toBe('track')
-		expect(journey.secondary[0]).toBe('directions')
-	})
-
-	it('I: a called number leads with the existing Men keldim', () => {
-		const journey = queueTicketJourney({ status: 'called', etaMinutes: 0 }, dest)
-		expect(journey.stage).toBe('active')
-		expect(journey.primary).toBe('arrived')
-		expect(ACTION_LABELS.arrived).toBe('Men keldim')
-	})
-
-	it('falls back to the status when the estimate is unusable', () => {
-		const journey = queueTicketJourney(
-			{ status: 'waiting', etaMinutes: Number.NaN },
-			dest,
-		)
-		expect(journey.basis).toBe('status')
-		expect(journey.primary).toBe('directions')
-	})
-
-	it('a closed ticket has no operational action', () => {
-		for (const status of ['served', 'cancelled'] as const) {
-			expect(queueTicketJourney({ status, etaMinutes: 0 }, dest).primary).toBeNull()
-		}
-	})
-})
-
-describe('queue tickets booked ahead', () => {
-	const booked = { status: 'scheduled' as const, etaMinutes: 0, scheduledAt: START }
-
-	it('far from its slot, leads with Yo‘nalish', () => {
-		const journey = queueTicketJourney(booked, dest, at(-120))
-		expect(journey.stage).toBe('upcoming')
-		expect(journey.basis).toBe('time')
-		expect(journey.primary).toBe('directions')
-		expect(journey.secondary).toEqual(['track', 'share', 'cancel'])
-	})
-
-	it('inside the arrival window, leads with the line it is about to join', () => {
-		const journey = queueTicketJourney(booked, dest, at(-ARRIVAL_WINDOW_MINUTES))
-		expect(journey.stage).toBe('arrival')
-		expect(journey.primary).toBe('track')
-		expect(journey.secondary[0]).toBe('directions')
-	})
-
-	it('without a clock or a readable slot, falls back to the status', () => {
-		for (const journey of [
-			queueTicketJourney(booked, dest),
-			queueTicketJourney({ ...booked, scheduledAt: undefined }, dest, at(0)),
-		]) {
-			expect(journey.stage).toBe('upcoming')
-			expect(journey.basis).toBe('status')
-			expect(journey.primary).toBe('directions')
-		}
-	})
-
-	it('offers no Men keldim before it has been called', () => {
-		const journey = queueTicketJourney(booked, dest, at(0))
-		expect([journey.primary, ...journey.secondary]).not.toContain('arrived')
-	})
-
-	it('with no destination, the line leads', () => {
-		expect(queueTicketJourney(booked, noDest, at(-120)).primary).toBe('track')
-	})
-})
-
 describe('Yo‘nalish', () => {
 	it('still routes straight to /transport', () => {
 		expect(routeHref({ destinationId: 'parking:x', mode: 'car' })).toMatch(
@@ -270,11 +138,10 @@ describe('Yo‘nalish', () => {
 		)
 	})
 
-	it('goes through useDirections on every detail page, with no sheet', () => {
+	it('goes through useDirections on the reservation page, with no sheet', () => {
 		const root = process.cwd()
 		for (const file of [
 			'src/app/(app)/reservation/[id]/page.tsx',
-			'src/components/booking/booking-detail.tsx',
 		]) {
 			const source = readFileSync(join(root, file), 'utf8')
 			expect(source).toContain('useDirections')

@@ -4,20 +4,20 @@ const withSerwist = withSerwistInit({
 	swSrc: 'src/app/sw.ts',
 	swDest: 'public/sw.js',
 
-	// Development paytida SW ni o‘chirib turamiz.
+	// The service worker is disabled outside production builds.
 	disable: process.env.NODE_ENV !== 'production',
 })
 
+// Optional: extra hosts allowed to reach the dev server (e.g. a phone on the
+// LAN). Comma-separated bare hostnames, no scheme or port:
+//   DEV_ALLOWED_ORIGINS=192.168.x.x,my-laptop.local
+const allowedDevOrigins = (process.env.DEV_ALLOWED_ORIGINS ?? '')
+	.split(',')
+	.map(host => host.trim())
+	.filter(Boolean)
+
 const nextConfig = {
-	// Next blocks cross-origin requests to dev-only assets, so reaching the
-	// dev server from a phone on the LAN needs that host allowed.
-	//
-	// Bare hostnames only: Next reads the Origin header's .hostname and
-	// matches it by splitting on dots, so "http://host:3000" can never match.
-	// (The upstream docs example is written for next.config.js and wraps this
-	// in module.exports, which in a .mjs file assigns to an object nothing
-	// exports — the setting then silently does nothing.)
-	allowedDevOrigins: ['192.168.100.3'],
+	allowedDevOrigins,
 }
 
 export default withSerwist(nextConfig)

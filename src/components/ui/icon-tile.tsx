@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .sq — the rounded square that leads almost every list row.
+// the reference design's .sq — the rounded square that leads almost every list row.
 // Tone classes are passed in whole ("bg-ok-bg text-ok") because callers
 // tint it from data far more often than from a fixed set.
 export function IconTile({

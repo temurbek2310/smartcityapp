@@ -32,50 +32,26 @@ export const ROUTING_TIMEOUT_MS = 8000
 
 // --- SmartCity mode → 2GIS transport ---------------------------------------
 // The one place a SmartCity mode name meets a 2GIS one. Components, the hook
-// and the wire format all speak SmartCity ('car', 'walk', 'scooter'); only the
-// body sent upstream says 'driving', 'walking' or 'scooter'. Unrelated to
-// the consumer-app deep link in lib/route-endpoints.ts, whose walking type
-// is 'pedestrian' and which has no scooter type at all — a different
-// product with its own vocabulary.
+// and the wire format speak SmartCity ('car'); only the body sent upstream
+// says 'driving'. (Walking, scooter and metro are archived — see
+// docs/FUTURE_FEATURES.md.)
 const TWO_GIS_TRANSPORT = {
 	car: 'driving',
-	walk: 'walking',
-	scooter: 'scooter',
-} as const satisfies Record<RoadRoutingMode, string>
+} as const satisfies Record<RealRoutingMode, string>
 
-// The modes this adapter routes. Metro is public transport — a different
-// 2GIS product with a different payload, read by lib/two-gis-transit.ts.
-export type RoadRoutingMode = Exclude<RealRoutingMode, 'metro'>
+// How many other routes to ask for. A driver choosing between roads is the
+// case alternatives are for.
+const TWO_GIS_ALTERNATIVES = 2
 
-export function isRoadRoutingMode(mode: RealRoutingMode): mode is RoadRoutingMode {
-	return mode !== 'metro'
-}
+export type TwoGisTransport = (typeof TWO_GIS_TRANSPORT)[RealRoutingMode]
 
-// Road types a scooter route should keep off where 2GIS can find a way
-// around them. Avoidance preferences, not guarantees: the feasibility check
-// saw a restricted route still end on a short stairway when that was the
-// only way in. Nothing in the app may present a scooter route as stair-free
-// or car-road-free because of these.
-const TWO_GIS_FILTERS: Partial<Record<RoadRoutingMode, readonly string[]>> = {
-	scooter: ['ban_car_road', 'ban_stairway'],
-}
-
-// How many other routes to ask for, per mode. Only the car asks: a driver
-// choosing between roads is the case alternatives are for. The scooter
-// already comes back with a second route unasked; walking asks for none.
-const TWO_GIS_ALTERNATIVES: Partial<Record<RoadRoutingMode, number>> = {
-	car: 2,
-}
-
-export type TwoGisTransport = (typeof TWO_GIS_TRANSPORT)[RoadRoutingMode]
-
-export function twoGisTransport(mode: RoadRoutingMode): TwoGisTransport {
+export function twoGisTransport(mode: RealRoutingMode): TwoGisTransport {
 	return TWO_GIS_TRANSPORT[mode]
 }
 
 // --- What a caller may ask for ---------------------------------------------
 // Only points inside Uzbekistan, and only the modes that have a real route
-// (car, walking, scooter and metro). Anything else is refused before a paid request is
+// (car). Anything else is refused before a paid request is
 // made, so the endpoint is not a general-purpose routing proxy for the rest
 // of the world — and a mode that is not routed is never quietly answered
 // with another mode's route.
@@ -89,8 +65,8 @@ const coordinateSchema = z
 const requestSchema = z.strictObject({
 	origin: coordinateSchema,
 	destination: coordinateSchema,
-	// Metro is accepted here and answered by the transit adapter. Omitting
-	// the mode means car, which is what the endpoint has always routed.
+	// Omitting the mode means car, which is what the endpoint has always
+	// routed; any other mode is refused.
 	mode: z.enum(REAL_ROUTING_MODES).default('car'),
 })
 
@@ -105,13 +81,8 @@ export function parseDirectionsRequest(body: unknown): DirectionsRequest | null 
 // --- What is sent ------------------------------------------------------------
 // `output: 'detailed'` is what makes 2GIS return the per-maneuver geometry;
 // the summary output has distance and duration only.
-// `route_mode: 'fastest'` is the same for every transport. Filters are sent
-// only for the modes that have them — the car and walking bodies are
-// exactly what they were before the scooter. `alternative` likewise goes
-// with the car alone.
-export function twoGisRoutingBody({ origin, destination, mode }: DirectionsRequest & { mode: RoadRoutingMode }) {
-	const filters = TWO_GIS_FILTERS[mode]
-	const alternative = TWO_GIS_ALTERNATIVES[mode]
+// `route_mode: 'fastest'`, with two alternatives asked for.
+export function twoGisRoutingBody({ origin, destination, mode }: DirectionsRequest) {
 	return {
 		points: [
 			{ type: 'stop', lon: origin.lng, lat: origin.lat },
@@ -120,8 +91,7 @@ export function twoGisRoutingBody({ origin, destination, mode }: DirectionsReque
 		transport: twoGisTransport(mode),
 		route_mode: 'fastest',
 		output: 'detailed',
-		...(filters ? { filters: [...filters] } : {}),
-		...(alternative ? { alternative } : {}),
+		alternative: TWO_GIS_ALTERNATIVES,
 	}
 }
 
@@ -149,8 +119,7 @@ const NO_ROUTE_STATUS = /NOT_FOUND|NO_ROUTE|ROUTE_NOT/i
 // Concatenates every geometry segment 2GIS returns, in order: the pedestrian
 // connector from the exact origin to the nearest road, each maneuver's
 // road-following segments, then the connector to the exact destination. A
-// walking route has the same shape — its maneuvers follow footpaths, and
-// the connectors are simply absent when the ends are already on one.
+// connectors are simply absent when the ends are already on the road.
 // Returns null the moment any segment is unreadable — a line with a piece
 // silently missing would cut straight across the city.
 function collectRouteGeometry(route: TwoGisRoute): RouteCoordinate[] | null {

@@ -1,8 +1,7 @@
-import type { QueueTicket, Reservation, ServiceBooking } from '@/lib/types'
+import type { Reservation } from '@/lib/types'
 
 // --- What a booking's QR says -------------------------------------------
-// One machine format for every booking family, and the only place it is
-// spelled:
+// One machine format, and the only place it is spelled:
 //
 //   SMARTCITY:v1:<type>:<id>
 //
@@ -13,13 +12,12 @@ import type { QueueTicket, Reservation, ServiceBooking } from '@/lib/types'
 // there, so the same booking draws the same QR on every render, after every
 // refresh and at every stage of its lifecycle.
 //
-// The type is the store the id lives in, not the booking's kind: a table,
-// a film, a clinic slot and an event are all one ServiceBooking, and the
-// resolved booking says which. Parking's entry and exit share one payload
-// for the same reason — the reservation's status says which gate it is at.
+// Parking's entry and exit share one payload for the same reason — the
+// reservation's status says which gate it is at.
 //
-// The human-facing code on screen (Bron kodi, Navbat raqami) is a separate
-// thing, below. The two are never derived from each other.
+// V1 only issues 'reservation'. The format keeps the type segment so queue
+// and service bookings can return later without a version bump (see
+// docs/FUTURE_FEATURES.md): the parser accepts 'queue' and 'booking' too.
 
 export const BOOKING_QR_PREFIX = 'SMARTCITY'
 export const BOOKING_QR_VERSION = 'v1'
@@ -56,14 +54,6 @@ export function reservationQrPayload(reservation: Pick<Reservation, 'id'>) {
 	return bookingQrPayload({ type: 'reservation', id: reservation.id })
 }
 
-export function queueTicketQrPayload(ticket: Pick<QueueTicket, 'id'>) {
-	return bookingQrPayload({ type: 'queue', id: ticket.id })
-}
-
-export function serviceBookingQrPayload(booking: Pick<ServiceBooking, 'id'>) {
-	return bookingQrPayload({ type: 'booking', id: booking.id })
-}
-
 // The contract a scanner will hold the app to. Anything that is not exactly
 // a v1 SmartCity payload is null — a scan of someone else's QR is a normal
 // event, not an error. An unknown version is refused rather than guessed at,
@@ -84,9 +74,8 @@ export function parseBookingQrPayload(payload: unknown): ParsedBookingQr | null 
 }
 
 // --- What a person reads ------------------------------------------------
-// The reference printed beside the QR and on the Bron card, for someone to
-// read out or type. Each family keeps the concept it already has; nothing
-// is invented to make them look alike.
+// The reference printed beside the QR and on the booking card, for someone to
+// read out or type.
 
 export type BookingReference = { label: string; value: string }
 
@@ -96,19 +85,4 @@ export function reservationReference(
 	reservation: Pick<Reservation, 'id'>,
 ): BookingReference {
 	return { label: 'Bron kodi', value: reservation.id.slice(-8).toUpperCase() }
-}
-
-// The printed number, e.g. "A-14" — what the window calls out.
-export function queueTicketReference(
-	ticket: Pick<QueueTicket, 'number'>,
-): BookingReference {
-	return { label: 'Navbat raqami', value: ticket.number }
-}
-
-// The code written when the booking was made, exactly as stored. It is
-// random and only ever read by people, so it is never the machine key.
-export function serviceBookingReference(
-	booking: Pick<ServiceBooking, 'code'>,
-): BookingReference {
-	return { label: 'Bron kodi', value: booking.code }
 }

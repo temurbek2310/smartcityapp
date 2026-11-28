@@ -49,7 +49,7 @@ export default function ReceiptPage() {
 				<AppBar
 					title='Chek'
 					subtitle={parking.name}
-					onBack={() => router.push('/bookings')}
+					onBack={() => router.push('/parking')}
 				/>
 
 				<Card className='text-center'>
@@ -124,8 +124,8 @@ export default function ReceiptPage() {
 					<Button variant='outline' onClick={share}>
 						<Share2 className='size-4' /> Ulashish
 					</Button>
-					<Button variant='primary' onClick={() => router.push('/bookings')}>
-						Bronlar tarixi
+					<Button variant='primary' onClick={() => router.push('/parking')}>
+						Bronlarim
 					</Button>
 				</div>
 			</div>

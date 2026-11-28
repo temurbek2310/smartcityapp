@@ -1,9 +1,8 @@
-import { getParking } from '@/data/parkings'
+import { getParking, PARKINGS } from '@/data/parkings'
 import { estimateMinutesForMode } from '@/lib/eta'
 import { distanceKm } from '@/lib/geo'
 import { findLiveReservationForParking } from '@/lib/reservation'
 import { nearestParking, type RouteEndpoint } from '@/lib/route-endpoints'
-import type { TransportMode } from '@/lib/transport'
 import type { Parking, Reservation } from '@/lib/types'
 
 // Somewhere to leave the car once you arrive — and only that. The Transport
@@ -12,11 +11,11 @@ import type { Parking, Reservation } from '@/lib/types'
 // under a heading that read as if the car park were the destination.
 //
 // It is now one of two things, and says which:
-//   · 'nearby'      — the destination is a café, a clinic, a queue desk…
+//   · 'nearby'      — the destination is a café, a clinic, a mall…
 //                     and this is a car park near it. Optional context.
 //   · 'destination' — the destination *is* this car park. Not a
 //                     recommendation at all, so it is never called one.
-// Anything else — arriving by metro, on a scooter or on foot — needs no car
+// Anything else needs no car
 // park, and there is nothing honest to show.
 
 export const NEARBY_PARKING_LABEL = 'Manzilga yaqin parking'
@@ -53,11 +52,9 @@ export type DestinationParking = {
 
 export function destinationParkingFor({
 	destination,
-	mode,
 	reservations,
 }: {
 	destination: RouteEndpoint
-	mode: TransportMode
 	reservations: readonly Reservation[]
 }): DestinationParking | null {
 	const declared = getParking(destination.parkingId ?? '')
@@ -81,8 +78,8 @@ export function destinationParkingFor({
 		}
 	}
 
-	// Everything past here is a suggestion, and only a driver needs one.
-	if (mode !== 'car') return null
+	// Everything past here is a suggestion for the driver (V1 routes by car
+	// only).
 
 	// Near enough to be the same place: a saved landmark with no coordinates
 	// of its own resolves to its car park's, so this is the destination
@@ -111,4 +108,42 @@ export function destinationParkingFor({
 		walkMinutes: estimateMinutesForMode(walkKm, 'walk'),
 		reservation,
 	}
+}
+
+// The route screen's list: the lot the destination is (or is paired with)
+// first, then the nearest others within a walk of it, up to `limit`. Every
+// entry keeps destinationParkingFor()'s honesty rules — walking figures only
+// for a lot that is genuinely beside the destination, a live booking matched
+// on parking id, nothing beyond NEAREST_FALLBACK_MAX_KM that the catalog did
+// not itself pair with the destination.
+export function destinationParkingsFor({
+	destination,
+	reservations,
+	limit = 3,
+}: {
+	destination: RouteEndpoint
+	reservations: readonly Reservation[]
+	limit?: number
+}): DestinationParking[] {
+	const primary = destinationParkingFor({ destination, reservations })
+	const result: DestinationParking[] = primary ? [primary] : []
+
+	const others = PARKINGS.filter(parking => parking.id !== primary?.parking.id)
+		.map(parking => ({ parking, walkKm: distanceKm(destination, parking) }))
+		.filter(({ walkKm }) => walkKm >= SAME_PLACE_KM && walkKm <= NEAREST_FALLBACK_MAX_KM)
+		.sort((a, b) => a.walkKm - b.walkKm)
+
+	for (const { parking, walkKm } of others) {
+		if (result.length >= limit) break
+		result.push({
+			kind: 'nearby',
+			label: NEARBY_PARKING_LABEL,
+			parking,
+			walkKm,
+			walkMinutes: estimateMinutesForMode(walkKm, 'walk'),
+			reservation: findLiveReservationForParking(reservations, parking.id),
+		})
+	}
+
+	return result.slice(0, limit)
 }

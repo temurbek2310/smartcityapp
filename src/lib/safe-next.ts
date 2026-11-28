@@ -7,7 +7,7 @@
 // screen into an open redirect. Only same-origin absolute paths are allowed
 // through, and /welcome itself is refused so a stale link cannot bounce the
 // user back into the flow they just finished.
-const FALLBACK = '/home'
+const FALLBACK = '/map'
 
 export function resolveNextPath(raw: string | null | undefined) {
 	if (!raw) return FALLBACK

@@ -48,7 +48,7 @@ export default function AppError({
 				<RotateCcw className='size-4' /> Qayta urinish
 			</button>
 			<Link
-				href='/home'
+				href='/map'
 				className='mt-3 text-[12.5px] font-bold text-ink-2'
 			>
 				Bosh sahifaga qaytish

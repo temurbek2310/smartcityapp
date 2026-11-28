@@ -13,8 +13,7 @@ const FILES = [
 	'src/lib/service-slots.test.ts',
 	'src/lib/bookings.test.ts',
 	'src/lib/booking-journey.test.ts',
-	'src/lib/booking-lifecycle.test.ts',
-	'src/lib/booking-conflicts.test.ts',
+	'src/lib/logout.test.ts',
 	'src/lib/format.test.ts',
 ]
 const files = process.argv.includes('--all') ? [] : FILES

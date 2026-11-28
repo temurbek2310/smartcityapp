@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { formatDistance, formatUZS } from '@/lib/format'
 import type { Parking } from '@/lib/types'
 
-// One row in the parking list. City Goo's list card: tinted thumb carrying
+// One row in the parking list. the reference design's list card: tinted thumb carrying
 // the level count, name and distance, address, free/total with an occupancy
 // bar, price, a strip of amenity facts, then route and book.
 export function ParkingCard({

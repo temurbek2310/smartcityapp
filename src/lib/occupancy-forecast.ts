@@ -1,6 +1,6 @@
 import type { Parking, PeakProfile } from '@/lib/types'
 
-// Demo data. City Goo stores eight hand-written percentages per lot; that is
+// Demo data. the reference design stores eight hand-written percentages per lot; that is
 // 56 numbers for seven lots and hundreds once a real dataset arrives, all of
 // it unmaintainable. Here each lot declares only *when* it fills up, and the
 // curve is generated from that — deterministically, so the chart does not
@@ -27,7 +27,7 @@ const CURVES: Record<PeakProfile, number[]> = {
 	night: [30, 35, 40, 48, 60, 75, 88, 82],
 }
 
-// Same technique as City Goo's bayMap(): hash the id, then walk a cheap PRNG
+// Same technique as the reference design's bayMap(): hash the id, then walk a cheap PRNG
 // so a given lot always produces the same wobble.
 function seedFrom(id: string) {
 	let hash = 2166136261

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .badge with its six tones. Status only — for anything
+// the reference design's .badge with its six tones. Status only — for anything
 // tappable use Chip.
 export type BadgeTone = 'ok' | 'warn' | 'bad' | 'info' | 'brand' | 'gray'
 

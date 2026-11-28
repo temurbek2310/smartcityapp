@@ -25,7 +25,7 @@ type ParkingMapProps = {
 	// from 2GIS's Routing API. Falls back to the straight-line preview below
 	// while it's loading or if the fetch fails.
 	routePath?: Coordinate[]
-	// City Goo puts a price tag under every parking pin, behind a toggle on the
+	// the reference design puts a price tag under every parking pin, behind a toggle on the
 	// map controls. The toggle existed here before this prop did, so it lit up
 	// and changed nothing.
 	showPrices?: boolean

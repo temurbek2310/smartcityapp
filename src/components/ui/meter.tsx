@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn'
 
-// City Goo's .bar — the occupancy/progress rail under parking and queue
+// the reference design's .bar — the occupancy/progress rail under parking and queue
 // cards. `tone` is a background class, normally taken straight from
 // parkingAvailability().tone.bar or occupancyTone().
 export function Meter({

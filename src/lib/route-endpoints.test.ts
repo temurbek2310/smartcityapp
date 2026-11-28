@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEMO_DESTINATIONS } from '@/data/demo-transport'
+import { DEMO_DESTINATIONS } from '@/data/destinations'
 import { PARKINGS } from '@/data/parkings'
 import { TASHKENT_CENTER } from '@/lib/geo'
 import { destinationOptions, resolveRouteEndpoint } from '@/lib/route-endpoints'

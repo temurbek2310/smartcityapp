@@ -14,16 +14,10 @@ export default function robots(): MetadataRoute.Robots {
 			// visitor only ever sees the loading screen.
 			disallow: [
 				'/home',
-				'/bookings',
-				'/favorites',
+				'/map',
 				'/profile',
-				'/news',
-				'/notifications',
-				'/queues',
 				'/parking',
 				'/transport',
-				'/booking/',
-				'/queue-ticket/',
 				'/reservation/',
 				'/session/',
 				'/receipt/',

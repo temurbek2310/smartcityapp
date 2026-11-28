@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/cn'
 
-// City Goo's .bars — the hourly occupancy chart used by both the parking
+// the reference design's .bars — the hourly occupancy chart used by both the parking
 // forecast and the queue load view. Bars are tappable where the caller
 // supplies onSelect, which is how the reference opens its per-hour sheets.
 export type Bar = {

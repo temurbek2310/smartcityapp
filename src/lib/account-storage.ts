@@ -12,20 +12,36 @@
 
 // AppProvider's own blob. Logout does not remove it — the store rewrites it
 // with the signed-out state, which is how onboardingDone survives.
-export const MAIN_STATE_KEY = 'smartcity-mvp-v1'
+export const MAIN_STATE_KEY = 'smartcity-v1'
 
-const USER_OWNED_KEYS = new Set(['citygoo-place-favorites'])
+// Keys written by earlier builds. Never read; removed on reset/delete so a
+// deleted account leaves no trace. citygoo-place-favorites (archived Favorites
+// feature) and citygoo-map-layers (archived layer switches) have no writer in V1.
+const LEGACY_KEYS = new Set([
+	'smartcity-mvp-v1',
+	'citygoo-place-favorites',
+	'citygoo-map-layers',
+])
+
+// Pre-rename (citygoo-*) names of the two side stores V1 still writes. They are
+// moved to the smartcity-* names once by migrateLegacyKeys.
+const LEGACY_FILTERS_KEY = 'citygoo-parking-filters'
+const LEGACY_META_PREFIX = 'citygoo-parking-meta-'
+
+export const PARKING_FILTERS_KEY = 'smartcity-parking-filters'
 // One key per parking reservation (booking-meta.ts). Removed by prefix, not
 // by the current reservation ids: finished bookings leave theirs behind.
-const USER_OWNED_PREFIX = 'citygoo-parking-meta-'
+export const PARKING_META_PREFIX = 'smartcity-parking-meta-'
 
-// What a fresh install additionally does not have. The Favorites tab
-// selection is a device preference too, but reset has never cleared it and
-// is not redesigned here.
-const RESET_DEVICE_KEYS = new Set(['citygoo-parking-filters', 'citygoo-map-layers'])
+// What a fresh install additionally does not have.
+const RESET_DEVICE_KEYS = new Set([PARKING_FILTERS_KEY, LEGACY_FILTERS_KEY])
 
 function isUserOwnedSideKey(key: string) {
-	return USER_OWNED_KEYS.has(key) || key.startsWith(USER_OWNED_PREFIX)
+	return (
+		key === 'citygoo-place-favorites' ||
+		key.startsWith(PARKING_META_PREFIX) ||
+		key.startsWith(LEGACY_META_PREFIX)
+	)
 }
 
 // Keys are collected first: removing while indexing would skip entries.
@@ -38,7 +54,7 @@ function removeKeys(storage: Storage, shouldRemove: (key: string) => boolean) {
 }
 
 // Logout: the side stores that hold this customer's activity. Parking
-// filters, map layers and the Favorites tab stay with the device.
+// filters stay with the device.
 export function clearUserOwnedStorage(storage: Storage) {
 	removeKeys(storage, isUserOwnedSideKey)
 }
@@ -49,9 +65,32 @@ export function clearUserOwnedStorage(storage: Storage) {
 export function clearAccountStorage(storage: Storage) {
 	removeKeys(
 		storage,
-		key => key === MAIN_STATE_KEY || RESET_DEVICE_KEYS.has(key) || isUserOwnedSideKey(key),
+		key =>
+			key === MAIN_STATE_KEY ||
+			LEGACY_KEYS.has(key) ||
+			RESET_DEVICE_KEYS.has(key) ||
+			isUserOwnedSideKey(key),
 	)
-	// Nothing is written back. There is no first-visit sample favorite left to
-	// suppress, and leaving a key behind would mean a deleted account still
-	// had a trace in storage.
+	// Nothing is written back: leaving a key behind would mean a deleted
+	// account still had a trace in storage.
+}
+
+// One-time, idempotent move of citygoo-* side-store keys to smartcity-*, so
+// existing users keep their filters and bay choices. A value already stored
+// under the new name wins; the old key is removed either way.
+export function migrateLegacyKeys(storage: Storage) {
+	const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index))
+	for (const key of keys) {
+		if (!key) continue
+		let target: string | null = null
+		if (key === LEGACY_FILTERS_KEY) target = PARKING_FILTERS_KEY
+		else if (key.startsWith(LEGACY_META_PREFIX))
+			target = PARKING_META_PREFIX + key.slice(LEGACY_META_PREFIX.length)
+		if (!target) continue
+		if (storage.getItem(target) === null) {
+			const value = storage.getItem(key)
+			if (value !== null) storage.setItem(target, value)
+		}
+		storage.removeItem(key)
+	}
 }

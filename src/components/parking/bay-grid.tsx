@@ -4,7 +4,7 @@ import { BAY_STATES, bayMap, isBaySelectable } from '@/lib/bay-map'
 import { cn } from '@/lib/cn'
 import type { Parking } from '@/lib/types'
 
-// City Goo's «Схема мест»: the floor plan for one level, split by the drive
+// the reference design's «Схема мест»: the floor plan for one level, split by the drive
 // aisle that runs down the middle of every one of these lots.
 export function BayGrid({
 	parking,

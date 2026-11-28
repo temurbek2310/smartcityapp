@@ -43,8 +43,8 @@ describe('seeded-random', () => {
 		expect(seededOrder(0, makeRandom(42))).toEqual([])
 	})
 
-	it('is the one generator bay-map and queue-desks share', () => {
-		for (const file of ['src/lib/bay-map.ts', 'src/lib/queue-desks.ts']) {
+	it('is the generator bay-map uses', () => {
+		for (const file of ['src/lib/bay-map.ts']) {
 			const source = readFileSync(join(process.cwd(), file), 'utf8')
 			expect(source).toContain("from '@/lib/seeded-random'")
 			expect(source).not.toMatch(/function (seedFor|makeRandom)\(/)
