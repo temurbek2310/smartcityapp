@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 
+import { checkDirectionsRateLimit, extractClientIp } from '@/lib/rate-limit'
+import { getCachedRoute, setCachedRoute } from '@/lib/route-cache'
 import { routeUnavailable, type RouteFailureReason, type RouteResult } from '@/lib/routing'
 import {
 	normalizeTwoGisResponse,
@@ -30,14 +32,15 @@ const FAILURE_STATUS: Record<RouteFailureReason, number> = {
 	timeout: 504,
 	upstream: 502,
 	no_route: 404,
+	rate_limited: 429,
 }
 
-function respond(result: RouteResult, status?: number) {
+function respond(result: RouteResult, status?: number, extraHeaders?: Record<string, string>) {
 	return NextResponse.json(result, {
 		status: status ?? (result.status === 'ok' ? 200 : FAILURE_STATUS[result.reason]),
 		// A route depends on live traffic; nothing between here and the
 		// screen should keep a copy.
-		headers: { 'Cache-Control': 'no-store' },
+		headers: { 'Cache-Control': 'no-store', ...extraHeaders },
 	})
 }
 
@@ -58,6 +61,15 @@ export async function POST(request: Request) {
 	// header, which is why the request itself is validated as strictly below.
 	if (request.headers.get('sec-fetch-site') === 'cross-site') {
 		return respond(routeUnavailable('invalid'), 403)
+	}
+
+	const clientIp = extractClientIp(request.headers)
+	const limit = await checkDirectionsRateLimit(clientIp)
+	if (!limit.allowed) {
+		logFailure('rate_limited')
+		return respond(routeUnavailable('rate_limited'), 429, {
+			'Retry-After': String(limit.retryAfterSeconds),
+		})
 	}
 
 	const key = process.env.DGIS_ROUTING_API_KEY
@@ -85,6 +97,11 @@ export async function POST(request: Request) {
 	}
 	const routeRequest = parseDirectionsRequest(body)
 	if (!routeRequest) return respond(routeUnavailable('invalid'))
+
+	const cached = getCachedRoute(routeRequest)
+	if (cached) {
+		return respond(cached)
+	}
 
 	const upstreamCall = {
 		endpoint: TWO_GIS_ROUTING_ENDPOINT,
@@ -141,7 +158,11 @@ export async function POST(request: Request) {
 		}
 
 		const result = upstreamCall.normalize(data)
-		if (result.status !== 'ok' && result.reason !== 'no_route') logFailure(result.reason)
+		if (result.status === 'ok') {
+			setCachedRoute(routeRequest, result)
+		} else if (result.reason !== 'no_route') {
+			logFailure(result.reason)
+		}
 		return respond(result)
 	} finally {
 		clearTimeout(timer)

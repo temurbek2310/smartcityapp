@@ -32,17 +32,19 @@ export type RouteRequest = {
 // Why no route is shown. Kept coarse on purpose: a customer is told the same
 // thing for all of them, and none of them carries the provider's own error
 // text, which is neither translated nor safe to echo.
-//   invalid  — the request itself was refused (bad shape, outside Uzbekistan)
-//   config   — the server has no routing key
-//   timeout  — the provider did not answer in time
-//   upstream — the provider failed, or answered with something unreadable
-//   no_route — the provider answered, and there is no route between the points
+//   invalid      — the request itself was refused (bad shape, outside Uzbekistan)
+//   config       — the server has no routing key
+//   timeout      — the provider did not answer in time
+//   upstream     — the provider failed, or answered with something unreadable
+//   no_route     — the provider answered, and there is no route between the points
+//   rate_limited — the caller sent too many requests in a short window
 export type RouteFailureReason =
 	| 'invalid'
 	| 'config'
 	| 'timeout'
 	| 'upstream'
 	| 'no_route'
+	| 'rate_limited'
 
 export const ROUTE_FAILURE_REASONS: readonly RouteFailureReason[] = [
 	'invalid',
@@ -50,6 +52,7 @@ export const ROUTE_FAILURE_REASONS: readonly RouteFailureReason[] = [
 	'timeout',
 	'upstream',
 	'no_route',
+	'rate_limited',
 ]
 
 // A route the provider actually computed. `source` is part of the type, not a
@@ -155,7 +158,7 @@ export function routeUnavailable(reason: RouteFailureReason): RouteUnavailable {
 // Whether trying the same request again could plausibly give a different
 // answer. A refused request or a missing key will not fix itself on retry.
 export function isRetryableFailure(reason: RouteFailureReason) {
-	return reason === 'timeout' || reason === 'upstream'
+	return reason === 'timeout' || reason === 'upstream' || reason === 'rate_limited'
 }
 
 // --- No silent fake fallback ----------------------------------------------

@@ -184,6 +184,9 @@ export function routeLineKind(active: ActiveRoute): RouteLineKind {
 // purpose: the reason decides the sentence and whether retrying is offered,
 // never what the provider said.
 export function routeUnavailableMessage(reason: RouteFailureReason, mode: TransportMode) {
+	if (reason === 'rate_limited') {
+		return "Juda ko'p so'rov yuborildi. Birozdan keyin qayta urinib ko'ring."
+	}
 	if (reason === 'no_route') {
 		return `Bu manzillar orasida ${routeNoun(mode).toLowerCase()} topilmadi`
 	}

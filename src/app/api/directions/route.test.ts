@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { POST } from '@/app/api/directions/route'
+import { resetRateLimitForTests } from '@/lib/rate-limit'
+import { clearRouteCacheForTests } from '@/lib/route-cache'
 import { ROUTING_TIMEOUT_MS, TWO_GIS_ROUTING_ENDPOINT } from '@/lib/two-gis-routing'
 
 // Every upstream call is mocked: this suite consumes no 2GIS quota. A test
@@ -122,9 +124,15 @@ function expectNoSecretLogged() {
 beforeEach(() => {
 	fetchMock.mockReset()
 	warn.mockClear()
+	resetRateLimitForTests()
+	clearRouteCacheForTests()
 	vi.stubGlobal('fetch', fetchMock)
 	vi.stubEnv('DGIS_ROUTING_API_KEY', KEY)
 	vi.stubEnv('NEXT_PUBLIC_MAPGL_API_KEY', PUBLIC_KEY)
+	// Existing validation suites fire >5 requests in a tight loop from the same IP;
+	// dedicated rate-limit tests below verify the default 5/10s and 20/60s caps.
+	vi.stubEnv('DIRECTIONS_BURST_MAX', '100')
+	vi.stubEnv('DIRECTIONS_RATE_LIMIT_MAX', '100')
 })
 
 afterEach(() => {
@@ -426,5 +434,47 @@ describe('POST /api/directions — key separation warning', () => {
 		upstreamJson(TWO_GIS_ROUTE)
 		await call(valid)
 		expect(warn.mock.calls.some(args => String(args[0]).includes('same value'))).toBe(true)
+	})
+})
+
+describe('POST /api/directions — rate limiting & route cache', () => {
+	it('returns 429 with Retry-After and Cache-Control: no-store when rate limit is exceeded', async () => {
+		vi.stubEnv('DIRECTIONS_BURST_MAX', '5')
+		vi.stubEnv('DIRECTIONS_RATE_LIMIT_MAX', '20')
+
+		for (let i = 0; i < 5; i++) {
+			upstreamJson(TWO_GIS_ROUTE)
+			const ok = await call(
+				{
+					...valid,
+					origin: { lat: AMIR_TEMUR.lat + i * 0.002, lng: AMIR_TEMUR.lng },
+				},
+				{ headers: { 'x-forwarded-for': '203.0.113.42' } },
+			)
+			expect(ok.status).toBe(200)
+		}
+
+		const limited = await call(valid, { headers: { 'x-forwarded-for': '203.0.113.42' } })
+		await expectResult(limited, 429, { status: 'unavailable', reason: 'rate_limited' })
+		expect(Number(limited.headers.get('retry-after'))).toBeGreaterThanOrEqual(1)
+		expect(limited.headers.get('cache-control')).toBe('no-store')
+		expect(fetchMock).toHaveBeenCalledTimes(5)
+	})
+
+	it('caches successful routes for repeated requests within TTL without calling 2GIS again', async () => {
+		upstreamJson(TWO_GIS_ROUTE)
+		const first = await call(valid)
+		expect(first.status).toBe(200)
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+
+		// Slightly jittered coordinates (~3m) round to the same 4-decimal cache key.
+		const second = await call({
+			origin: { lat: 41.31111, lng: 69.27971 },
+			destination: { lat: 41.33981, lng: 69.21941 },
+			mode: 'car',
+		})
+		expect(second.status).toBe(200)
+		expect(await second.json()).toEqual(await first.json())
+		expect(fetchMock).toHaveBeenCalledTimes(1)
 	})
 })

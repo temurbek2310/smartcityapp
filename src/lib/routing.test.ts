@@ -120,6 +120,7 @@ describe('failure model', () => {
 	it('retries only what can change on retry', () => {
 		expect(isRetryableFailure('timeout')).toBe(true)
 		expect(isRetryableFailure('upstream')).toBe(true)
+		expect(isRetryableFailure('rate_limited')).toBe(true)
 		expect(isRetryableFailure('invalid')).toBe(false)
 		expect(isRetryableFailure('config')).toBe(false)
 		expect(isRetryableFailure('no_route')).toBe(false)

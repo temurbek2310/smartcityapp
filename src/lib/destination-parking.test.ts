@@ -157,16 +157,19 @@ describe('the destination parking a customer has already booked', () => {
 		},
 	)
 
-	it.each(['reserved', 'active'] as const)(
+	it.each([
+		['reserved' as const, '/reservation/'],
+		['active' as const, '/session/'],
+	])(
 		'opens the very reservation that exists, for a %s booking',
-		status => {
+		(status, screen) => {
 			const result = held(status)!
 			// Not a new booking and not a second detail screen: the href the
 			// rest of the app already sends this reservation to.
 			expect(reservationHref(result.reservation!)).toBe(
 				reservationHref(reservation('samarkand-registan', status)),
 			)
-			expect(reservationHref(result.reservation!)).toContain('/reservation/')
+			expect(reservationHref(result.reservation!)).toContain(screen)
 		},
 	)
 

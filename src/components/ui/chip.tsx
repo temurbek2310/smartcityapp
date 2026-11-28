@@ -19,6 +19,31 @@ const TONES: Record<ChipTone, string> = {
 	danger: 'border-transparent bg-danger-soft text-danger',
 }
 
+// The same tinted pill for a status that is only read, never pressed
+// («Kutilmoqda», «Faol sessiya»). Chip is a <button>; a label that cannot be
+// pressed should not be a tab stop or a pointer target.
+export function StatusPill({
+	tone = 'neutral',
+	className,
+	children,
+}: {
+	tone?: ChipTone
+	className?: string
+	children?: ReactNode
+}) {
+	return (
+		<span
+			className={cn(
+				'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-chip border px-3 text-[13px] font-medium tabular transition-colors duration-300',
+				TONES[tone],
+				className,
+			)}
+		>
+			{children}
+		</span>
+	)
+}
+
 export function Chip({
 	active = false,
 	tone = 'neutral',

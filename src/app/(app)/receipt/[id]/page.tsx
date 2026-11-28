@@ -1,22 +1,33 @@
 'use client'
 
-import { CheckCircle2, CreditCard, ReceiptText, Share2 } from 'lucide-react'
-import { notFound, useParams, useRouter } from 'next/navigation'
+import { CheckCircle2, Share2 } from 'lucide-react'
+import { useParams, useRouter } from 'next/navigation'
+import { useEffect, type ReactNode } from 'react'
 
-import { AppBar } from '@/components/ui/app-bar'
-import { Badge } from '@/components/ui/badge'
+import { BookingActionBar } from '@/components/booking/booking-action-bar'
+import { BookingNotFound } from '@/components/booking/booking-not-found'
+import {
+	BookingTopBar,
+	TopBarAction,
+} from '@/components/booking/booking-top-bar'
+import { InsetRows } from '@/components/booking/inset-rows'
+import { PlateBadge } from '@/components/booking/plate-badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { IconTile } from '@/components/ui/icon-tile'
-import { KeyValue } from '@/components/ui/key-value'
+import { StatusPill } from '@/components/ui/chip'
 import { Toast } from '@/components/ui/toast'
 import { useApp } from '@/context/app-context'
 import { getParking } from '@/data/parkings'
 import { useBookingMeta } from '@/hooks/use-booking-meta'
 import { useToast } from '@/hooks/use-toast'
-import { formatDateTime, formatUZS } from '@/lib/format'
-import { displayUzbekPlate } from '@/lib/plate'
+import { reservationReference } from '@/lib/booking-qr'
+import { formatDate, formatTime, formatUZS } from '@/lib/format'
+import { screenRedirectHref } from '@/lib/reservation'
+import { parkedMinutes, stayLabel } from '@/lib/session-timer'
 
+// The paid-up record of a booking. Only a completed booking has one: any
+// other stage is handed to its own screen instead of showing an estimate as
+// if it were a receipt.
 export default function ReceiptPage() {
 	const params = useParams<{ id: string }>()
 	const router = useRouter()
@@ -27,15 +38,41 @@ export default function ReceiptPage() {
 	const parking = reservation ? getParking(reservation.parkingId) : undefined
 	const meta = useBookingMeta(reservation?.id)
 
-	if (!reservation || !parking) notFound()
+	const redirectTo = reservation ? screenRedirectHref(reservation, 'receipt') : null
 
+	useEffect(() => {
+		if (redirectTo) router.replace(redirectTo)
+	}, [redirectTo, router])
+
+	if (!reservation || !parking) return <BookingNotFound />
+
+	const frame = (children: ReactNode) => (
+		<div className='-mx-5 -mt-6 min-h-dvh bg-canvas pb-44'>
+			<div className='mx-auto w-full max-w-md'>{children}</div>
+		</div>
+	)
+
+	if (redirectTo) {
+		return frame(
+			<p className='px-4 pt-24 text-center text-[15px] text-ink-2'>
+				Yo‘naltirilmoqda…
+			</p>,
+		)
+	}
+
+	const reference = reservationReference(reservation)
 	const total = reservation.finalTotal ?? reservation.estimatedTotal
+	const billedHours =
+		reservation.pricePerHour > 0
+			? Math.round(total / reservation.pricePerHour)
+			: null
+	const minutes = parkedMinutes(reservation.enteredAt, reservation.exitedAt)
 
 	async function share() {
-		const text = `${parking!.name} · ${formatUZS(total)} · ${reservation!.id}`
+		const text = `${parking!.name} · ${formatUZS(total)} · ${reference.value}`
 		try {
 			await navigator.clipboard.writeText(text)
-			toast.show('Chek nusxalandi')
+			toast.show('Kvitansiya nusxalandi')
 		} catch {
 			// Clipboard needs a secure context and permission; the figures are
 			// on screen either way.
@@ -44,93 +81,124 @@ export default function ReceiptPage() {
 	}
 
 	return (
-		<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas pb-28 pt-5'>
-			<div className='mx-auto w-full max-w-md space-y-3 px-4'>
-				<AppBar
-					title='Chek'
-					subtitle={parking.name}
-					onBack={() => router.push('/parking')}
-				/>
+		<>
+			{frame(
+				<>
+					<BookingTopBar
+						onBack={() => router.push('/parking')}
+						action={
+							<TopBarAction label='Ulashish' onClick={share}>
+								<Share2 className='size-[18px]' />
+							</TopBarAction>
+						}
+					>
+						<p className='text-[15px] font-semibold text-ink'>Kvitansiya</p>
+					</BookingTopBar>
 
-				<Card className='text-center'>
-					<Badge tone='ok' className='mx-auto'>
-						<CheckCircle2 className='size-3' /> To‘lov muvaffaqiyatli
-					</Badge>
-					<p className='mt-3 text-[34px] font-black leading-none tracking-[-0.02em] text-ink'>
-						{formatUZS(total)}
-					</p>
-					<p className='mt-2 text-[11.5px] text-ink-3'>
-						Demo to‘lov — hech qanday real mablag‘ yechilmadi.
-					</p>
-				</Card>
+					<div className='px-4 pt-2'>
+						<Card variant='bare'>
+							<div className='p-5 text-center'>
+								<StatusPill tone='ok' className='mx-auto'>
+									<CheckCircle2 className='size-3.5' /> To‘langan
+								</StatusPill>
+								<p className='mt-4 text-[32px] font-bold leading-none tracking-tight text-ink tabular'>
+									{formatUZS(total)}
+								</p>
+								<p className='mt-3 text-[17px] font-semibold text-ink'>
+									{parking.name}
+								</p>
+								<p className='mt-1 font-mono text-[13px] text-ink-2'>
+									{reference.value}
+								</p>
+							</div>
 
-				<Card>
-					<div className='flex items-center gap-3 border-b border-line pb-3'>
-						<IconTile tone='bg-card-2 text-ink-2'>
-							<ReceiptText className='size-[18px]' />
-						</IconTile>
-						<div className='min-w-0 flex-1'>
-							<p className='truncate text-[14px] font-bold text-ink'>
-								{parking.name}
+							{/* The tear line: a dashed rule with a notch cut out of each
+							    edge. The card clips the notches' outer halves. */}
+							<div aria-hidden='true' className='relative'>
+								<div className='border-t border-dashed border-hairline-strong' />
+								<span className='absolute -left-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas' />
+								<span className='absolute -right-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas' />
+							</div>
+
+							<InsetRows
+								className='px-5'
+								rows={[
+									{
+										label: 'Sana',
+										value: formatDate(reservation.exitedAt ?? reservation.startAt),
+									},
+									{
+										label: 'Kirish va chiqish',
+										value: `${formatTime(reservation.enteredAt ?? reservation.startAt)} – ${reservation.exitedAt ? formatTime(reservation.exitedAt) : '—'}`,
+									},
+									{
+										label: 'Umumiy davomiylik',
+										value:
+											minutes === null
+												? `${reservation.durationHours} soat`
+												: stayLabel(minutes),
+									},
+									{
+										label: 'Joy / Qavat',
+										value: meta ? `${meta.bay} · ${meta.level}-qavat` : null,
+										show: Boolean(meta),
+									},
+									{
+										label: 'Mashina raqami',
+										value: <PlateBadge plate={reservation.vehiclePlate} />,
+									},
+									{
+										label: 'Tarif',
+										value: `${formatUZS(reservation.pricePerHour)}/soat`,
+									},
+									{
+										label: 'Hisoblangan',
+										value: billedHours === null ? '—' : `${billedHours} soat`,
+										show: billedHours !== null,
+									},
+									{
+										label: 'Jami to‘langan',
+										value: formatUZS(total),
+										strong: true,
+									},
+									{
+										label: 'To‘lov usuli',
+										value: 'SmartCity Demo •••• 4242 (demo)',
+									},
+								]}
+							/>
+
+							<p className='border-t border-hairline px-5 py-3 text-center text-[13px] text-ink-3'>
+								SmartCity • Toshkent
 							</p>
-							<p className='mt-0.5 text-[11.5px] text-ink-3'>
-								{reservation.exitedAt
-									? formatDateTime(reservation.exitedAt)
-									: 'Sessiya yakunlandi'}
-							</p>
-						</div>
-					</div>
+						</Card>
 
-					<div className='pt-1'>
-						<KeyValue
-							label='Bron'
-							value={
-								<span className='font-mono text-[11px]'>{reservation.id}</span>
-							}
-						/>
-						<KeyValue
-							label='Avtomobil'
-							value={displayUzbekPlate(reservation.vehiclePlate)}
-						/>
-						{meta && (
-							<KeyValue label='Joy' value={`${meta.bay} · ${meta.level}-daraja`} />
-						)}
-						<KeyValue
-							label='Soatlik tarif'
-							value={formatUZS(reservation.pricePerHour)}
-						/>
-						<KeyValue
-							label='Davomiylik'
-							value={`${reservation.durationHours} soat`}
-						/>
-						<KeyValue
-							label={<b className='text-ink'>Jami to‘langan</b>}
-							value={<b className='text-ink'>{formatUZS(total)}</b>}
-						/>
+						<p className='mt-3 px-1 text-center text-[13px] leading-5 text-ink-2'>
+							Demo to‘lov — hech qanday real mablag‘ yechilmadi.
+						</p>
 					</div>
+				</>,
+			)}
 
-					<div className='mt-3 flex items-center gap-3 rounded-card-lg bg-card-2 p-3'>
-						<CreditCard className='size-[18px] shrink-0 text-ink-2' />
-						<div>
-							<p className='text-[11px] text-ink-3'>To‘lov usuli</p>
-							<p className='text-[13px] font-bold text-ink'>
-								SmartCity Demo •••• 4242
-							</p>
-						</div>
-					</div>
-				</Card>
-
-				<div className='grid grid-cols-2 gap-2'>
-					<Button variant='outline' onClick={share}>
-						<Share2 className='size-4' /> Ulashish
-					</Button>
-					<Button variant='primary' onClick={() => router.push('/parking')}>
-						Bronlarim
-					</Button>
-				</div>
-			</div>
+			<BookingActionBar>
+				<Button
+					variant='primary'
+					size='lg'
+					block
+					onClick={() => router.push('/map')}
+				>
+					Xaritaga qaytish
+				</Button>
+				<button
+					type='button'
+					className='hit-44 mx-auto flex h-9 items-center text-[15px] font-medium text-accent'
+					onClick={() => router.push('/parking')}
+				>
+					Bronlarimga o‘tish
+				</button>
+			</BookingActionBar>
 
 			<Toast open={toast.open} message={toast.payload ?? ''} />
-		</div>
+		</>
 	)
 }

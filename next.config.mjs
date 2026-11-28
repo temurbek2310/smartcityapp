@@ -16,8 +16,24 @@ const allowedDevOrigins = (process.env.DEV_ALLOWED_ORIGINS ?? '')
 	.map(host => host.trim())
 	.filter(Boolean)
 
+const securityHeaders = [
+	{ key: 'X-Content-Type-Options', value: 'nosniff' },
+	{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+	{ key: 'X-Frame-Options', value: 'DENY' },
+	{ key: 'Permissions-Policy', value: 'geolocation=(self)' },
+]
+
+/** @type {import('next').NextConfig} */
 const nextConfig = {
-	allowedDevOrigins,
+	...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
+	async headers() {
+		return [
+			{
+				source: '/:path*',
+				headers: securityHeaders,
+			},
+		]
+	},
 }
 
 export default withSerwist(nextConfig)

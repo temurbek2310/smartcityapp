@@ -53,6 +53,7 @@ export async function fetchRoute(
 		return parseRouteResult(await response.json())
 	} catch {
 		if (signal?.aborted) throw abortError()
+		if (response.status === 429) return routeUnavailable('rate_limited')
 		return routeUnavailable('upstream')
 	}
 }

@@ -68,9 +68,21 @@ pnpm build      # production build (enables the service worker)
 pnpm start      # serve the production build
 ```
 
+## Deploy on Vercel
+
+1. Import the repository in Vercel (framework: **Next.js**, package manager: **pnpm**, build command: `pnpm build`). `vercel.json` pins the serverless region to `fra1` (Frankfurt, closest to Tashkent).
+2. Add the required environment variables in **Project Settings → Environment Variables**:
+   - `NEXT_PUBLIC_MAPGL_API_KEY` — 2GIS MapGL JS key (browser).
+   - `DGIS_ROUTING_API_KEY` — separate 2GIS Routing API key (server-only).
+   - *(Optional)* `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` — for shared multi-instance rate limiting on `POST /api/directions` (falls back to in-memory limiting if unset).
+3. **Post-deploy checks:**
+   - Open `/map` and `/transport` over HTTPS and confirm GPS geolocation permission works and 2GIS MapGL tiles load.
+   - Request a car route on `/transport` and confirm `POST /api/directions` returns `200` with no keys in responses or logs.
+   - Verify `public/sw.js` is served and security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Permissions-Policy`) are present.
+
 ## Known gaps & next steps
 
-- **`/api/directions` has no rate limiting.** Each call spends paid 2GIS quota; add per-IP limits before a public launch.
+- **`/api/directions` uses in-memory rate limiting by default.** Configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for shared limits across multiple serverless instances.
 - **No backend or database.** Accounts, reservations and receipts live in `localStorage`; a real API and DB are required for multi-device use and real availability.
 - **Simulated integrations:** SMS/OTP provider, payment provider, parking-operator availability and gate hardware.
 - **Dev geolocation** falls back to a Tashkent demo position; verify real GPS on a production build over HTTPS.

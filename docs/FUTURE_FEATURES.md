@@ -76,7 +76,7 @@ bookings in one list with live/history tabs; detail page with QR and journey act
 **Routes** — `src/app/(app)/bookings/page.tsx`, `src/app/(app)/booking/[id]/page.tsx`
 
 **Components** — `src/components/booking/{booking-detail,service-booking-sheet,table-booking-flow,table-parking-offer}.tsx`
-(`booking-qr-panel.tsx` is kept: parking uses it).
+(`qr-tile.tsx` is kept: parking uses it. It replaced `booking-qr-panel.tsx`.)
 
 **Lib / data / tests**
 - `src/lib/bookings.ts` (+ `.test.ts`) — `bookingRows`, `resolveBookingDetail`, `serviceBookingDraft`, `serviceBookingRowStatus`, `ServiceBookingDraft`

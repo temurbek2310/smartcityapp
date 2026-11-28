@@ -9,3 +9,5 @@ out
 .DS_Store
 .vercel
 .leftover
+public/sw.js
+public/sw.js.map

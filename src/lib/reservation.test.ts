@@ -6,6 +6,7 @@ import {
 	intervalsOverlap,
 	isLiveReservation,
 	reservationHref,
+	screenRedirectHref,
 	supersededReservationHref,
 } from './reservation'
 import type { Reservation } from '@/lib/types'
@@ -200,15 +201,13 @@ describe('findOverlappingReservation', () => {
 	})
 })
 
-// The detail page owns a booking for its whole live span. /session/[id] is
-// a screen the booking opens — the timer, the running bill, the exit QR —
-// not a replacement for it, so entering the lot must not cost the customer
-// the page that holds the booking's own details and actions.
+// One screen per stage: the gate pass before entry, the running session
+// while the car is inside, the receipt once it has paid and left.
 describe('reservationHref', () => {
 	it.each([
 		['reserved' as const, '/reservation/booking-1'],
-		// Entered, but still the same booking and still its own page.
-		['active' as const, '/reservation/booking-1'],
+		// Entered: the timer, +1 soat and the exit have a screen of their own.
+		['active' as const, '/session/booking-1'],
 		['completed' as const, '/receipt/booking-1'],
 		['cancelled' as const, '/reservation/booking-1'],
 	])('sends a %s booking to %s', (status, href) => {
@@ -234,15 +233,49 @@ describe('supersededReservationHref', () => {
 			.toBe('/receipt/booking-1')
 	})
 
-	// None of these leave: one is waiting to be used, one is in use, one is
-	// the read-only record of a booking that never was. An entered booking
-	// staying put is the whole point — it is what makes Back out of a
-	// session land on the booking rather than on the list.
-	it.each([
-		['reserved' as const],
-		['active' as const],
-		['cancelled' as const],
-	])('leaves a %s booking on its detail page', status => {
-		expect(supersededReservationHref(makeReservation({ status }))).toBeNull()
+	it('hands an entered booking over to its session', () => {
+		expect(supersededReservationHref(makeReservation({ status: 'active' })))
+			.toBe('/session/booking-1')
+	})
+
+	// Waiting to be used, and the read-only record of a booking that never
+	// was: both are what /reservation/[id] describes.
+	it.each([['reserved' as const], ['cancelled' as const]])(
+		'leaves a %s booking on its detail page',
+		status => {
+			expect(supersededReservationHref(makeReservation({ status }))).toBeNull()
+		},
+	)
+})
+
+describe('screenRedirectHref', () => {
+	const stages = ['reserved', 'active', 'completed', 'cancelled'] as const
+	const home = {
+		reserved: 'reservation',
+		cancelled: 'reservation',
+		active: 'session',
+		completed: 'receipt',
+	} as const
+
+	// Every stage has exactly one screen that keeps it; the other two hand
+	// over to it. That is what rules out two screens bouncing a booking
+	// between them.
+	it.each(stages)('keeps a %s booking on exactly one screen', status => {
+		const reservation = makeReservation({ status })
+		const screens = ['reservation', 'session', 'receipt'] as const
+		const staying = screens.filter(
+			screen => screenRedirectHref(reservation, screen) === null,
+		)
+		expect(staying).toEqual([home[status]])
+	})
+
+	it.each(stages)('hands every other screen over to %s home', status => {
+		const reservation = makeReservation({ status })
+		for (const screen of ['reservation', 'session', 'receipt'] as const) {
+			if (screen === home[status]) continue
+			expect(screenRedirectHref(reservation, screen)).toBe(
+				reservationHref(reservation),
+			)
+		}
 	})
 })

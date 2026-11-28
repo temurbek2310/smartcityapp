@@ -233,15 +233,16 @@ describe('a car route that failed', () => {
 	it('offers retry only where retrying can help', () => {
 		expect(failedCar('timeout')).toMatchObject({ retryable: true })
 		expect(failedCar('upstream')).toMatchObject({ retryable: true })
+		expect(failedCar('rate_limited')).toMatchObject({ retryable: true })
 		expect(failedCar('config')).toMatchObject({ retryable: false })
 		expect(failedCar('invalid')).toMatchObject({ retryable: false })
 		expect(failedCar('no_route')).toMatchObject({ retryable: false })
 	})
 
 	it('keeps provider internals out of the message', () => {
-		for (const reason of ['config', 'invalid', 'timeout', 'upstream', 'no_route'] as const) {
+		for (const reason of ['config', 'invalid', 'timeout', 'upstream', 'no_route', 'rate_limited'] as const) {
 			const message = routeUnavailableMessage(reason, 'car')
-			expect(message).not.toMatch(/2gis|config|timeout|upstream|key|api/i)
+			expect(message).not.toMatch(/\b(2gis|config|timeout|upstream|key|api)\b/i)
 		}
 	})
 

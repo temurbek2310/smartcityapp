@@ -2,34 +2,55 @@ import { isReservationLive } from "@/lib/booking-lifecycle";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 
 // --- Where a booking lives right now ------------------------------------
-// /reservation/[id] is the booking's page for its whole live span. Before
-// entry it is the confirmation; after entry the same page renders the
-// running session itself. So every entry point — the card in Bron, a
-// conflict link, a deep link someone kept, and /session/[id] itself, which
-// is now only a shim — lands there, and only a finished booking is described
-// somewhere else.
+// One screen per stage of a booking, so every entry point (the card in Bron,
+// the map banner, a conflict link, a deep link someone kept) sends a booking
+// straight to the screen that describes it:
+//
+//   reserved, cancelled -> /reservation/[id]  the gate pass (or its notice)
+//   active              -> /session/[id]      the running timer and the exit
+//   completed           -> /receipt/[id]      the paid-up record
+//
+// A screen opened for a booking at another stage hands over with
+// screenRedirectHref() rather than describing a stage it cannot.
 export type ReservationRef = Pick<Reservation, "id" | "status">;
+
+export type ReservationScreen = "reservation" | "session" | "receipt";
 
 export function reservationHref(reservation: ReservationRef) {
   const screens: Record<ReservationStatus, string> = {
-    // Waiting to be used: confirmation, QR, «Parkingga kirish», cancel.
+    // Waiting to be used: the gate pass, «Kirish», cancel.
     reserved: `/reservation/${reservation.id}`,
-    // Inside. The same page, with the timer, the running bill and the exit
-    // in place of the confirmation it has used up.
-    active: `/reservation/${reservation.id}`,
-    // Paid and gone — the only stage with a screen of its own.
+    // Inside: the running timer, +1 soat and the way out.
+    active: `/session/${reservation.id}`,
+    // Paid and gone.
     completed: `/receipt/${reservation.id}`,
-    // Read-only notice, still on the detail page.
+    // Read-only notice, still on the booking's own page.
     cancelled: `/reservation/${reservation.id}`,
   };
   return screens[reservation.status];
 }
 
-// Where /reservation/[id] has to hand over to, or null while it is still
-// the page that describes this booking — which is every stage but the last.
-export function supersededReservationHref(reservation: ReservationRef) {
+const SCREEN_PREFIX: Record<ReservationScreen, string> = {
+  reservation: "/reservation/",
+  session: "/session/",
+  receipt: "/receipt/",
+};
+
+// Where `screen` has to hand over to, or null while it is the right screen
+// for this booking. Derived from reservationHref, so a card and a deep link
+// can never disagree about where a booking lives.
+export function screenRedirectHref(
+  reservation: ReservationRef,
+  screen: ReservationScreen,
+) {
   const href = reservationHref(reservation);
-  return href === `/reservation/${reservation.id}` ? null : href;
+  return href === `${SCREEN_PREFIX[screen]}${reservation.id}` ? null : href;
+}
+
+// What /reservation/[id] hands over to: an entered booking to its session, a
+// finished one to its receipt.
+export function supersededReservationHref(reservation: ReservationRef) {
+  return screenRedirectHref(reservation, "reservation");
 }
 
 export function reservationRemainingMs(reservation: Reservation) {

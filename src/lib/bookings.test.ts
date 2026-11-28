@@ -58,7 +58,7 @@ describe('bookingRows', () => {
 		// An entered session is ended by leaving the lot, not by cancelling.
 		const [active] = bookingRows({ reservations: [reservation({ status: 'active' })] })
 		expect(active.cancellable).toBe(false)
-		expect(active.href).toBe('/reservation/r1')
+		expect(active.href).toBe('/session/r1')
 	})
 
 	it.each([['completed' as const], ['cancelled' as const]])(
