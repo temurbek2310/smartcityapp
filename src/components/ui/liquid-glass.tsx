@@ -164,7 +164,7 @@ export function LiquidGlass<T extends ElementType = 'div'>({
 	return (
 		<Tag
 			ref={setNode}
-			className={cn('lg-host border-[0.5px] border-hairline', className)}
+			className={cn('lg-host border-[0.5px] border-hairline shadow-[var(--shadow-float)]', className)}
 			style={wrapperStyle}
 			{...rest}
 		>
@@ -210,9 +210,9 @@ export function LiquidGlass<T extends ElementType = 'div'>({
 					borderRadius: 'inherit',
 					backdropFilter: filter,
 					WebkitBackdropFilter: filter,
-					background: `color-mix(in srgb, var(--bg-surface) ${Math.round(tint * 100)}%, transparent)`,
+					background: `linear-gradient(to bottom, var(--glass-scrim), transparent), color-mix(in srgb, var(--bg-surface) ${Math.round(tint * 100)}%, transparent)`,
 					boxShadow:
-						'inset 0 1px 0 rgb(255 255 255 / .55), inset 0 0 0 .5px rgb(255 255 255 / .3)',
+						'inset 0 1px 0 0 var(--glass-specular), inset 0 0 0 .5px rgb(255 255 255 / .24)',
 				}}
 			/>
 			{children}

@@ -23,7 +23,7 @@ export function BookingTopBar({
 	action?: ReactNode
 }) {
 	return (
-		<div className='sticky top-0 z-20 flex items-center gap-3 px-4 pb-2 pt-[calc(10px+env(safe-area-inset-top))]'>
+		<div className='sticky top-0 z-20 grid grid-cols-[44px_1fr_44px] items-center gap-2 border-b border-hairline/60 bg-canvas/80 px-4 pb-2 pt-[calc(10px+env(safe-area-inset-top))] backdrop-blur-md'>
 			<Button
 				variant='glass'
 				radius={999}
@@ -31,10 +31,10 @@ export function BookingTopBar({
 				className='size-11 shrink-0 px-0'
 				onClick={onBack}
 			>
-				<ChevronLeft className='size-5' />
+				<ChevronLeft className='size-5 shrink-0' strokeWidth={1.75} />
 			</Button>
 
-			<div className='flex min-w-0 flex-1 flex-col items-center text-center'>
+			<div className='flex min-w-0 flex-col items-center text-center'>
 				{children}
 			</div>
 
@@ -59,7 +59,7 @@ export function TopBarAction({
 			variant='glass'
 			radius={999}
 			aria-label={label}
-			className='size-11 shrink-0 px-0'
+			className='size-11 shrink-0 px-0 text-ink'
 			onClick={onClick}
 		>
 			{children}

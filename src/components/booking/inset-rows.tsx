@@ -24,11 +24,11 @@ export function InsetRows({
 }) {
 	const visible = rows.filter(row => row.show !== false)
 	return (
-		<dl className={cn('divide-y divide-hairline text-[15px]', className)}>
+		<dl className={cn('divide-y divide-hairline text-[15px] leading-[1.4]', className)}>
 			{visible.map(row => (
 				<div
 					key={row.label}
-					className='flex min-h-11 items-center justify-between gap-4 py-2.5'
+					className='flex min-h-[44px] items-center justify-between gap-3 py-3'
 				>
 					<dt className='shrink-0 text-ink-2'>{row.label}</dt>
 					<dd

@@ -30,6 +30,7 @@ export type MapObject = {
 	tag: string | null
 	// The compact hourly price a pill pin prints (parkings only).
 	pill?: string | null
+	availableSpaces?: number
 	lat: number
 	lng: number
 	distanceKm: number
@@ -97,7 +98,8 @@ function parkingObjects(
 			address: parking.address,
 			meta: `${parking.totalSpaces} dan ${parking.availableSpaces} bo‘sh · ${formatUZS(parking.pricePerHour)}/soat`,
 			tag: parking.availableSpaces > 0 ? `${parking.availableSpaces} joy` : 'TO‘LA',
-			pill: `${formatNumber(Math.round(parking.pricePerHour / 1000))} ming`,
+			pill: `${formatNumber(Math.round(parking.pricePerHour / 1000))}k`,
+			availableSpaces: parking.availableSpaces,
 			lat: parking.lat,
 			lng: parking.lng,
 			distanceKm: origin ? distanceKm(origin, parking) : 0,

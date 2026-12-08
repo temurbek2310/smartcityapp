@@ -19,9 +19,9 @@ function OpenIn2Gis({ href }: { href: string }) {
 			href={href}
 			target='_blank'
 			rel='noreferrer'
-			className='inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] bg-card-2 px-[13px] text-[12.5px] font-bold text-ink'
+			className='inline-flex h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-control bg-surface-2 px-3 text-[12px] font-medium text-ink'
 		>
-			2GIS’da ochish <ExternalLink className='size-3.5' />
+			2GIS’da ochish <ExternalLink className='size-3.5 shrink-0' />
 		</a>
 	)
 }
@@ -63,12 +63,14 @@ export function RouteStatus({
 	if (route.status === 'real') {
 		const summary = (
 			<Card className='flex items-center gap-3'>
-				<span className='grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand'>
+				<span className='grid size-10 shrink-0 place-items-center rounded-control bg-accent-soft text-accent'>
 					<RouteIcon className='size-5' />
 				</span>
 				<div className='min-w-0 flex-1'>
-					<p className='text-[14px] font-extrabold text-ink'>2GIS marshruti</p>
-					<p className='mt-0.5 text-[12.5px] text-ink-3'>
+					<p className='truncate text-[15px] leading-[1.3] font-semibold text-ink'>
+						2GIS marshruti
+					</p>
+					<p className='mt-0.5 truncate text-[13px] leading-[1.35] text-ink-2 tabular'>
 						{route.figures.minutes} daq · {route.figures.distanceKm.toFixed(1)} km
 					</p>
 				</div>
@@ -86,12 +88,18 @@ export function RouteStatus({
 
 	if (route.status === 'loading') {
 		return (
-			<Card className='flex items-center gap-3' role='status' aria-live='polite'>
-				<span className='size-5 shrink-0 animate-spin rounded-full border-2 border-brand/25 border-t-brand' />
-				<div className='min-w-0 flex-1'>
-					<p className='text-[14px] font-extrabold text-ink'>Marshrut hisoblanmoqda…</p>
-					<div className='mt-1.5 h-2 w-2/3 animate-pulse rounded-full bg-card-2' />
+			<Card
+				className='flex items-center gap-3'
+				role='status'
+				aria-live='polite'
+				aria-label='Marshrut hisoblanmoqda'
+			>
+				<span className='skeleton-shimmer size-10 shrink-0 rounded-2xl' />
+				<div className='min-w-0 flex-1 space-y-2'>
+					<span className='skeleton-shimmer block h-3.5 w-32 rounded-full' />
+					<span className='skeleton-shimmer block h-3 w-24 rounded-full' />
 				</div>
+				<span className='skeleton-shimmer h-[34px] w-28 shrink-0 rounded-[9px]' />
 			</Card>
 		)
 	}

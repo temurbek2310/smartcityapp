@@ -74,7 +74,7 @@ export function SelectedParkingCard({
 	return (
 		<div
 			className={cn(
-				'animate-map-card-in z-20 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-line',
+				'animate-map-card-in z-20 rounded-2xl bg-surface p-3 shadow-xl ring-1 ring-line',
 				className,
 			)}
 		>

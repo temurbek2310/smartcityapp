@@ -35,6 +35,18 @@ export function sessionProgress(
 	return Math.min(1, Math.max(0, (nowMs - startMs) / total))
 }
 
+// Remaining fraction of the paid window, 0–1 (1 at start, 0 when expired or
+// unusable). Used by the Apple Timer-style circular progress ring.
+export function sessionProgressRatio(
+	startMs: number,
+	endMs: number,
+	nowMs: number,
+): number {
+	const total = endMs - startMs
+	if (!Number.isFinite(total) || !Number.isFinite(nowMs) || total <= 0) return 0
+	return Math.min(1, Math.max(0, (endMs - nowMs) / total))
+}
+
 // How long the car was inside, in whole minutes, for the receipt. Null when
 // either instant is missing or unreadable, or the exit precedes the entry —
 // the receipt then falls back to the booked duration instead of printing a

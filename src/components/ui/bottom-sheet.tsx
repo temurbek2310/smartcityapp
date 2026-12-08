@@ -161,7 +161,9 @@ function ModalSheet({
 				<Grabber />
 			</div>
 			<div className='flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-3'>
-				<h2 className='text-xl font-bold tracking-tight text-ink'>{title}</h2>
+				<h2 className='min-w-0 truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
+					{title}
+				</h2>
 				<CloseButton onClose={onClose} />
 			</div>
 			<div className='min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(16px+env(safe-area-inset-bottom))]'>
@@ -414,14 +416,19 @@ function DetentSheet({
 					</div>
 				)}
 				<div className='flex items-center justify-between gap-3 px-4 pb-3 pt-3'>
-					<h2 className='text-xl font-bold tracking-tight text-ink'>{title}</h2>
+					<h2 className='min-w-0 truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
+						{title}
+					</h2>
 					{!hideClose && <CloseButton onClose={onClose} />}
 				</div>
 			</div>
 			<div
 				ref={scrollRef}
 				data-no-ptr
-				className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-4'
+				className={cn(
+					'min-h-0 flex-1 overscroll-contain px-4',
+					detent === 'peek' ? 'overflow-y-hidden' : 'overflow-y-auto',
+				)}
 				style={{
 					// The part of the sheet that is slid out of view would
 					// otherwise swallow the last rows; pad the scroller by it.
@@ -473,7 +480,7 @@ function DetentSheet({
 					{floating && (
 						<div
 							className={cn(
-								'pointer-events-auto absolute bottom-full right-4 mb-3 flex flex-col gap-2 transition-opacity duration-200',
+								'pointer-events-auto absolute bottom-full right-4 mb-3 flex flex-col gap-2.5 transition-opacity duration-200',
 								detent === 'full' && 'pointer-events-none opacity-0',
 							)}
 						>

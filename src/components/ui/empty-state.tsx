@@ -1,47 +1,59 @@
 import type { LucideIcon } from 'lucide-react'
-import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 
-// the reference design's empty card: icon, what is missing, and one way to fix it.
-// Every Favorites tab, the bookings list and the parking list share it,
-// so the action is required — an empty state with no exit is a dead end.
+// Unified calm empty / not-found state: icon badge, balanced title, 1-line
+// description, and a single clear exit action (either a link or a callback).
 export function EmptyState({
 	icon: Icon,
 	title,
 	text,
 	href,
+	onAction,
 	action,
+	compact = false,
 	className,
 }: {
 	icon: LucideIcon
 	title: string
 	text: string
-	href: string
+	href?: string
+	onAction?: () => void
 	action: string
+	compact?: boolean
 	className?: string
 }) {
 	return (
 		<div
 			className={cn(
-				'rounded-card-lg bg-card px-5 py-7 text-center shadow-card ring-1 ring-line',
+				'flex flex-col items-center text-center',
+				compact ? 'px-4 py-6' : 'px-4 py-12',
 				className,
 			)}
 		>
-			<span className='mx-auto grid size-11 place-items-center rounded-[13px] bg-brand-50 text-brand'>
-				<Icon className='size-5' />
+			<span className='grid size-14 place-items-center rounded-2xl bg-surface-2 text-ink-2'>
+				<Icon className='size-7 shrink-0' strokeWidth={1.6} />
 			</span>
-			<h2 className='mt-3 text-[14px] font-extrabold'>{title}</h2>
-			<p className='mx-auto mt-2 max-w-67.5 text-[12px] leading-5 text-ink-3'>
+			<h2 className='mt-4 text-[17px] leading-[1.25] font-semibold text-balance text-ink'>
+				{title}
+			</h2>
+			<p className='mt-1.5 max-w-[260px] text-[14px] leading-[1.4] text-ink-2'>
 				{text}
 			</p>
-			<Link
-				href={href}
-				className='mt-4 inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-[12px] font-extrabold text-white'
-			>
-				{action} <ChevronRight className='size-3.5' />
-			</Link>
+			{href ? (
+				<Link
+					href={href}
+					className='mt-5 inline-flex h-[44px] min-h-[44px] items-center justify-center rounded-button bg-accent px-5 text-[15px] font-semibold text-ink-inv shadow-[0_4px_12px_rgb(0_122_255/.25)] transition-transform duration-150 ease-(--ease-ios-spring) active:scale-[0.98] motion-reduce:transition-none'
+				>
+					{action}
+				</Link>
+			) : onAction ? (
+				<Button variant='primary' size='md' className='mt-5' onClick={onAction}>
+					{action}
+				</Button>
+			) : null}
 		</div>
 	)
 }

@@ -27,12 +27,12 @@ export function KeyValue({
 	return (
 		<div
 			className={cn(
-				'flex justify-between gap-3 py-[9px] text-[13px] [&+&]:border-t [&+&]:border-line',
+				'flex min-h-[44px] items-center justify-between gap-3 px-4 py-3 text-[15px] leading-[1.4] [&+&]:border-t [&+&]:border-hairline',
 				className,
 			)}
 		>
-			<span className='text-ink-2'>{label}</span>
-			<b className='text-right font-[650]'>{value}</b>
+			<span className='shrink-0 text-ink-2'>{label}</span>
+			<b className='min-w-0 text-right font-medium text-ink tabular'>{value}</b>
 		</div>
 	)
 }

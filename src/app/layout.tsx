@@ -6,6 +6,7 @@ import { InstallAppPrompt } from '@/components/pwa/install-app-prompt'
 import { StructuredData } from '@/components/seo/structured-data'
 import { AppProvider } from '@/context/app-context'
 import { LocationProvider } from '@/context/location-context'
+import { THEME_INIT_SCRIPT } from '@/lib/theme'
 
 // App typeface. next/font self-hosts the files, so there is no
 // request to Google at runtime and nothing for the service worker to miss.
@@ -153,9 +154,12 @@ export const viewport: Viewport = {
 	width: 'device-width',
 	initialScale: 1,
 
-	themeColor: '#ffffff',
+	themeColor: [
+		{ media: '(prefers-color-scheme: light)', color: '#F2F2F7' },
+		{ media: '(prefers-color-scheme: dark)', color: '#000000' },
+	],
 
-	colorScheme: 'light',
+	colorScheme: 'light dark',
 }
 
 export default function RootLayout({
@@ -164,7 +168,14 @@ export default function RootLayout({
 	children: React.ReactNode
 }>) {
 	return (
-		<html lang='uz' className={`${inter.variable} ${mono.variable}`}>
+		<html
+			lang='uz'
+			suppressHydrationWarning
+			className={`${inter.variable} ${mono.variable}`}
+		>
+			<head>
+				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+			</head>
 			<body>
 				<StructuredData />
 				<AppProvider>

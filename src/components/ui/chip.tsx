@@ -61,7 +61,7 @@ export function Chip({
 			type={type}
 			className={cn(
 				// h-9 keeps the old footprint; hit-44 extends the tap area to 44px.
-				'hit-44 flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border px-3.5 text-[13px] font-medium tabular transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+				'hit-44 flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border px-3.5 text-[13px] font-medium tabular transition-[transform,background-color,border-color,color] duration-200 ease-(--ease-ios-spring) active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 				active ? 'border-accent bg-accent text-ink-inv' : TONES[tone],
 				className,
 			)}

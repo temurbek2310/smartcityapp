@@ -1,12 +1,13 @@
 'use client'
 
-import { ChevronRight, CircleParking } from 'lucide-react'
+import { ChevronRight, CircleParking, Navigation, QrCode } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { useApp } from '@/context/app-context'
 import { getParking } from '@/data/parkings'
 import { useBookingMetaMap } from '@/hooks/use-booking-meta'
@@ -59,7 +60,9 @@ function BayBadge({ bay, level }: { bay: string; level: number }) {
 
 function SectionTitle({ children }: { children: string }) {
 	return (
-		<h2 className='px-1 pb-2 text-[13px] font-medium text-ink-2'>{children}</h2>
+		<h2 className='px-1 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
+			{children}
+		</h2>
 	)
 }
 
@@ -89,42 +92,35 @@ export default function BookingsPage() {
 
 	if (reservations.length === 0) {
 		return (
-			<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-28 pt-5'>
+			<div className='-mx-4 -mt-5 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-[calc(108px+env(safe-area-inset-bottom))] pt-5'>
 				<div className='mx-auto w-full max-w-md'>
-					<h1 className='text-[28px] font-bold tracking-tight text-ink'>Bronlarim</h1>
+					<h1 className='text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-ink'>
+						Bronlarim
+					</h1>
 
-					<div className='mt-24 flex flex-col items-center text-center'>
-						<span className='grid size-16 place-items-center rounded-full bg-accent-soft text-accent'>
-							<CircleParking className='size-8' />
-						</span>
-						<h2 className='mt-5 text-[20px] font-semibold text-ink'>
-							Hozircha bronlar yo‘q
-						</h2>
-						<p className='mt-2 max-w-64 text-[14px] leading-5 text-ink-2'>
-							Xaritadan o‘zingizga qulay parkingni tanlang va joyni oldindan band qiling.
-						</p>
-						<Button
-							variant='primary'
-							size='lg'
-							className='mt-6'
-							onClick={() => router.push('/map')}
-						>
-							Xaritadan parking topish
-						</Button>
-					</div>
+					<EmptyState
+						className='mt-16'
+						icon={CircleParking}
+						title='Hozircha bronlar yo‘q'
+						text='Xaritadan qulay parkingni tanlab, joyni oldindan band qiling.'
+						href='/map'
+						action='Xaritadan parking topish'
+					/>
 				</div>
 			</div>
 		)
 	}
 
 	return (
-		<div className='-mx-5 -mt-6 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-28 pt-5'>
-			<div className='mx-auto w-full max-w-md space-y-6'>
-				<h1 className='text-[28px] font-bold tracking-tight text-ink'>Bronlarim</h1>
+		<div className='-mx-4 -mt-5 min-h-[calc(100dvh-var(--spacing-nav))] bg-canvas px-4 pb-[calc(108px+env(safe-area-inset-bottom))] pt-5'>
+			<div className='mx-auto w-full max-w-md space-y-5'>
+				<h1 className='text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-ink'>
+					Bronlarim
+				</h1>
 
 				{active.length > 0 && (
-					<section>
-						<SectionTitle>Aktiv sessiya</SectionTitle>
+					<section className='space-y-2'>
+						<SectionTitle>Faol sessiya</SectionTitle>
 						<div className='space-y-3'>
 							{active.map(reservation => {
 								const parking = getParking(reservation.parkingId)
@@ -171,7 +167,7 @@ export default function BookingsPage() {
 												: `${formatTime(reservation.endAt)} gacha`}
 										</p>
 
-										<p className='mt-4 truncate text-[17px] font-semibold text-ink'>
+										<p className='mt-4 truncate text-[16px] leading-[1.3] font-semibold text-ink'>
 											{parking?.name ?? 'Parking'}
 										</p>
 
@@ -182,7 +178,8 @@ export default function BookingsPage() {
 											className='mt-4'
 											onClick={() => router.push(reservationHref(reservation))}
 										>
-											Taymerni ochish →
+											<span>Taymerni ochish</span>
+											<ChevronRight aria-hidden='true' className='size-4 shrink-0' strokeWidth={1.9} />
 										</Button>
 									</Card>
 								)
@@ -192,8 +189,8 @@ export default function BookingsPage() {
 				)}
 
 				{upcoming.length > 0 && (
-					<section>
-						<SectionTitle>Kutilayotgan bronlar</SectionTitle>
+					<section className='space-y-2'>
+						<SectionTitle>Kutilmoqda</SectionTitle>
 						<div className='space-y-3'>
 							{upcoming.map(reservation => {
 								const parking = getParking(reservation.parkingId)
@@ -206,35 +203,39 @@ export default function BookingsPage() {
 											className='-m-1 block rounded-control p-1'
 										>
 											<div className='flex items-start justify-between gap-3'>
-												<p className='min-w-0 truncate text-[17px] font-semibold text-ink'>
+												<p className='min-w-0 truncate text-[16px] leading-[1.3] font-semibold text-ink'>
 													{parking?.name ?? 'Parking'}
 												</p>
 												{bay && <BayBadge bay={bay.bay} level={bay.level} />}
 											</div>
-											<p className='mt-1 text-[14px] text-ink-2 tabular'>
+											<p className='mt-1 text-[13px] leading-[1.35] text-ink-2 tabular'>
 												{formatDateTime(reservation.startAt)} –{' '}
 												{formatTime(reservation.endAt)}
 											</p>
-											<p className='mt-0.5 text-[13px] text-ink-3 tabular'>
+											<p className='mt-0.5 text-[13px] leading-[1.35] text-ink-3 tabular'>
 												{durationLabel(reservation.durationHours * 60)} ·{' '}
 												{formatUZS(reservation.estimatedTotal)}
 											</p>
 										</Link>
 
-										<div className='mt-3 grid grid-cols-2 gap-2'>
+										<div className='mt-3 grid grid-cols-2 gap-2.5'>
 											<Button
 												variant='primary'
+												block
 												onClick={() => router.push(reservationHref(reservation))}
 											>
-												Kirish / QR
+												<QrCode className='size-[18px] shrink-0' strokeWidth={1.9} />
+												<span>Kirish / QR</span>
 											</Button>
 											<Button
 												variant='secondary'
+												block
 												onClick={() =>
 													router.push(`/map?parkingId=${reservation.parkingId}`)
 												}
 											>
-												Marshrut
+												<Navigation className='size-[18px] shrink-0' strokeWidth={1.9} />
+												<span>Marshrut</span>
 											</Button>
 										</div>
 									</Card>
@@ -245,8 +246,8 @@ export default function BookingsPage() {
 				)}
 
 				{history.length > 0 && (
-					<section>
-						<SectionTitle>Tarix va kvitansiyalar</SectionTitle>
+					<section className='space-y-2'>
+						<SectionTitle>Tarix</SectionTitle>
 						<div className='divide-y divide-hairline overflow-hidden rounded-card border-[0.5px] border-hairline bg-surface'>
 							{history.map(reservation => {
 								const parking = getParking(reservation.parkingId)
@@ -256,13 +257,13 @@ export default function BookingsPage() {
 									<Link
 										key={reservation.id}
 										href={reservationHref(reservation)}
-										className='flex min-h-[64px] items-center gap-3 px-4 py-3'
+										className='flex min-h-[60px] items-center gap-3 px-4 py-3'
 									>
 										<div className='min-w-0 flex-1'>
-											<p className='truncate text-[15px] font-medium text-ink'>
+											<p className='truncate text-[15px] leading-[1.3] font-semibold text-ink'>
 												{parking?.name ?? 'Parking'}
 											</p>
-											<p className='mt-0.5 truncate text-[13px] text-ink-2 tabular'>
+											<p className='mt-0.5 truncate text-[13px] leading-[1.35] text-ink-2 tabular'>
 												{formatDate(reservation.startAt)} ·{' '}
 												{durationLabel(reservation.durationHours * 60)}
 											</p>
@@ -296,9 +297,10 @@ export default function BookingsPage() {
 
 				<Link
 					href='/map'
-					className='flex min-h-11 items-center justify-center text-[15px] font-medium text-accent'
+					className='flex min-h-11 items-center justify-center gap-1 text-[15px] font-medium text-accent'
 				>
-					Barcha parkinglar xaritada →
+					<span>Barcha parkinglar xaritada</span>
+					<ChevronRight aria-hidden='true' className='size-4 shrink-0' strokeWidth={1.9} />
 				</Link>
 			</div>
 		</div>

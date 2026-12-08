@@ -21,12 +21,12 @@ export function SectionHeader({
 }) {
 	return (
 		<div
-			className={cn('flex items-baseline justify-between gap-3', className)}
+			className={cn('flex items-baseline justify-between gap-3 px-1', className)}
 		>
-			<h2 className='m-0 flex items-baseline gap-2 text-[18px] font-[750] tracking-[-.3px]'>
+			<h2 className='m-0 flex items-baseline gap-2 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
 				{title}
 				{count !== undefined && (
-					<span className='text-[13px] font-semibold text-ink-3'>{count}</span>
+					<span className='text-[12px] font-semibold text-ink-3 tabular'>{count}</span>
 				)}
 			</h2>
 
@@ -34,7 +34,7 @@ export function SectionHeader({
 				(href ? (
 					<a
 						href={href}
-						className='flex items-center gap-0.5 text-[13px] font-semibold text-brand'
+						className='flex items-center gap-0.5 text-[13px] font-medium text-accent'
 					>
 						{action}
 					</a>
@@ -42,7 +42,7 @@ export function SectionHeader({
 					<button
 						type='button'
 						onClick={onAction}
-						className='flex items-center gap-0.5 text-[13px] font-semibold text-brand'
+						className='flex items-center gap-0.5 text-[13px] font-medium text-accent'
 					>
 						{action}
 					</button>

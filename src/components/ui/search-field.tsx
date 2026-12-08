@@ -24,7 +24,7 @@ export function SearchField({
 	return (
 		<div
 			className={cn(
-				'flex h-12 items-center gap-2.5 rounded-[15px] bg-white px-3.5 shadow-card',
+				'flex h-12 items-center gap-2.5 rounded-[15px] bg-surface px-3.5 shadow-card',
 				className,
 			)}
 		>

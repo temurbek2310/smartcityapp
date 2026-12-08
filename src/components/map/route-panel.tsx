@@ -48,15 +48,15 @@ export function RoutePanel({
 
 	return (
 		<div className='space-y-4 pb-1'>
-			<p className='text-[13.5px] text-ink-2'>
+			<p className='text-[13px] leading-[1.35] text-ink-2'>
 				{destinationTitle}
 				{destinationAddress && <span className='text-ink-3'> · {destinationAddress}</span>}
 			</p>
 
 			{destinationNeedsFix ? (
 				<div className='rounded-card bg-warn-soft p-4'>
-					<p className='flex items-center gap-2 text-[14px] font-semibold text-warn'>
-						<MapPinOff className='size-4' /> Joylashuvingiz aniqlanmagan
+					<p className='flex items-center gap-2 text-[15px] leading-[1.3] font-semibold text-warn'>
+						<MapPinOff className='size-4 shrink-0' /> Joylashuvingiz aniqlanmagan
 					</p>
 					<Button
 						variant='primary'
@@ -81,9 +81,9 @@ export function RoutePanel({
 				)
 			)}
 
-			{suggestions.length > 0 && (
+			{suggestions.length > 0 ? (
 				<section aria-label='Manzilga yaqin parkinglar' className='space-y-2'>
-					<h3 className='text-[13px] font-semibold uppercase tracking-wide text-ink-3'>
+					<h3 className='px-1 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
 						Manzilga yaqin parking
 					</h3>
 					<ul className='space-y-2'>
@@ -92,6 +92,27 @@ export function RoutePanel({
 						))}
 					</ul>
 				</section>
+			) : (
+				status?.status === 'loading' && (
+					<section aria-label='Yaqin parkinglar yuklanmoqda' className='space-y-2'>
+						<span className='skeleton-shimmer block h-3.5 w-36 rounded-full' />
+						<ul className='space-y-2'>
+							{[0, 1].map(item => (
+								<li
+									key={item}
+									className='flex items-center gap-3 rounded-card border-[0.5px] border-hairline bg-surface p-3 shadow-card'
+								>
+									<div className='min-w-0 flex-1 space-y-2'>
+										<span className='skeleton-shimmer block h-4 w-40 rounded-full' />
+										<span className='skeleton-shimmer block h-3 w-48 rounded-full' />
+										<span className='skeleton-shimmer block h-5 w-20 rounded-chip' />
+									</div>
+									<span className='skeleton-shimmer h-[44px] w-28 shrink-0 rounded-button' />
+								</li>
+							))}
+						</ul>
+					</section>
+				)
 			)}
 		</div>
 	)
@@ -123,10 +144,12 @@ function SuggestionRow({ suggestion }: { suggestion: DestinationParking }) {
 	)
 
 	return (
-		<li className='flex items-center gap-3 rounded-card border-[0.5px] border-hairline bg-surface p-3 shadow-card'>
+		<li className='flex items-center gap-3 rounded-card border-[0.5px] border-hairline bg-surface p-4 shadow-card'>
 			<div className='min-w-0 flex-1'>
-				<p className='truncate text-[15px] font-semibold text-ink'>{parking.name}</p>
-				<p className='mt-0.5 truncate text-[12.5px] text-ink-2 tabular'>
+				<p className='truncate text-[15px] leading-[1.3] font-semibold text-ink'>
+					{parking.name}
+				</p>
+				<p className='mt-0.5 truncate text-[13px] leading-[1.35] text-ink-2 tabular'>
 					{walkKm !== null && walkMinutes !== null
 						? `${formatDistance(walkKm)} · ≈${walkMinutes} daq piyoda`
 						: 'Manzil parkingi'}

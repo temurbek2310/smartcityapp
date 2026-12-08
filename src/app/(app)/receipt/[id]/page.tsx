@@ -11,11 +11,12 @@ import {
 	TopBarAction,
 } from '@/components/booking/booking-top-bar'
 import { InsetRows } from '@/components/booking/inset-rows'
-import { PlateBadge } from '@/components/booking/plate-badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { StatusPill } from '@/components/ui/chip'
+import { TicketPerforation } from '@/components/ui/ticket-perforation'
 import { Toast } from '@/components/ui/toast'
+import { UzLicensePlate } from '@/components/ui/uz-license-plate'
 import { useApp } from '@/context/app-context'
 import { getParking } from '@/data/parkings'
 import { useBookingMeta } from '@/hooks/use-booking-meta'
@@ -47,7 +48,7 @@ export default function ReceiptPage() {
 	if (!reservation || !parking) return <BookingNotFound />
 
 	const frame = (children: ReactNode) => (
-		<div className='-mx-5 -mt-6 min-h-dvh bg-canvas pb-44'>
+		<div className='-mx-4 -mt-5 min-h-dvh bg-canvas pb-[calc(144px+env(safe-area-inset-bottom))]'>
 			<div className='mx-auto w-full max-w-md'>{children}</div>
 		</div>
 	)
@@ -92,7 +93,9 @@ export default function ReceiptPage() {
 							</TopBarAction>
 						}
 					>
-						<p className='text-[15px] font-semibold text-ink'>Kvitansiya</p>
+						<p className='max-w-full truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
+							Kvitansiya
+						</p>
 					</BookingTopBar>
 
 					<div className='px-4 pt-2'>
@@ -112,16 +115,10 @@ export default function ReceiptPage() {
 								</p>
 							</div>
 
-							{/* The tear line: a dashed rule with a notch cut out of each
-							    edge. The card clips the notches' outer halves. */}
-							<div aria-hidden='true' className='relative'>
-								<div className='border-t border-dashed border-hairline-strong' />
-								<span className='absolute -left-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas' />
-								<span className='absolute -right-3 top-1/2 size-6 -translate-y-1/2 rounded-full bg-canvas' />
-							</div>
+							<TicketPerforation />
 
 							<InsetRows
-								className='px-5'
+								className='px-4'
 								rows={[
 									{
 										label: 'Sana',
@@ -145,7 +142,7 @@ export default function ReceiptPage() {
 									},
 									{
 										label: 'Mashina raqami',
-										value: <PlateBadge plate={reservation.vehiclePlate} />,
+										value: <UzLicensePlate plate={reservation.vehiclePlate} size='sm' />,
 									},
 									{
 										label: 'Tarif',

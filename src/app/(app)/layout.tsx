@@ -12,7 +12,9 @@ export default function AppLayout({
 			<div className='min-h-dvh bg-canvas'>
 				<div className='relative mx-auto min-h-dvh w-full max-w-md bg-card shadow-xl'>
 					<PullToRefresh>
-						<main className='px-5 pb-28 pt-6'>{children}</main>
+						<main className='px-4 pb-[calc(108px+env(safe-area-inset-bottom))] pt-5'>
+							{children}
+						</main>
 					</PullToRefresh>
 
 					<BottomNavigation />

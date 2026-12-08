@@ -17,7 +17,7 @@ export function Toast({
 }) {
 	return (
 		<div className={`citygo-toast ${open ? 'is-on' : ''}`} role='status'>
-			<Icon className='size-[18px] shrink-0 text-[#7de0ae]' strokeWidth={1.8} />
+			<Icon className='size-[18px] shrink-0 text-[#7de0ae]' strokeWidth={1.9} />
 			<span className='min-w-0 flex-1'>{message}</span>
 		</div>
 	)

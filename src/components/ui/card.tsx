@@ -23,8 +23,8 @@ type CardSurface = 'solid' | 'elevated' | 'glass'
 const BASE = 'rounded-card border-[0.5px] border-hairline'
 
 const VARIANTS: Record<CardVariant, string> = {
-	raised: 'shadow-card p-3.5',
-	flat: 'p-3.5',
+	raised: 'shadow-card p-4',
+	flat: 'p-4',
 	bare: 'shadow-card overflow-hidden',
 }
 

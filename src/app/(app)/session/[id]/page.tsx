@@ -11,13 +11,13 @@ import {
 	TopBarAction,
 } from '@/components/booking/booking-top-bar'
 import { InsetRows } from '@/components/booking/inset-rows'
-import { PlateBadge } from '@/components/booking/plate-badge'
 import { QrTile } from '@/components/booking/qr-tile'
+import { SessionTimerRing } from '@/components/parking/session-timer-ring'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { StatusPill } from '@/components/ui/chip'
 import { Toast } from '@/components/ui/toast'
+import { UzLicensePlate } from '@/components/ui/uz-license-plate'
 import { useApp } from '@/context/app-context'
 import { getParking } from '@/data/parkings'
 import { useBookingMeta } from '@/hooks/use-booking-meta'
@@ -26,26 +26,16 @@ import { useDirections } from '@/hooks/use-directions'
 import { useToast } from '@/hooks/use-toast'
 import { reservationQrPayload, reservationReference } from '@/lib/booking-qr'
 import { cn } from '@/lib/cn'
-import { formatDuration, formatTime, formatUZS } from '@/lib/format'
+import { formatTime, formatUZS } from '@/lib/format'
 import { destinationIdFrom } from '@/lib/navigation'
 import { calculateFinalTotal, screenRedirectHref } from '@/lib/reservation'
 import {
-	sessionProgress,
+	sessionProgressRatio,
 	sessionTone,
 	stayLabel,
 	type SessionTone,
 } from '@/lib/session-timer'
 
-const TONE_TEXT: Record<SessionTone, string> = {
-	ok: 'text-ink',
-	warn: 'text-warn',
-	danger: 'text-danger',
-}
-const TONE_FILL: Record<SessionTone, string> = {
-	ok: 'bg-ok',
-	warn: 'bg-warn',
-	danger: 'bg-danger',
-}
 const TONE_BANNER: Record<SessionTone, string> = {
 	ok: '',
 	warn: 'bg-warn-soft text-warn',
@@ -100,7 +90,7 @@ export default function SessionPage() {
 	if (!reservation || !parking) return <BookingNotFound />
 
 	const frame = (children: ReactNode) => (
-		<div className='-mx-5 -mt-6 min-h-dvh bg-canvas pb-44'>
+		<div className='-mx-4 -mt-5 min-h-dvh bg-canvas pb-[calc(116px+env(safe-area-inset-bottom))]'>
 			<div className='mx-auto w-full max-w-md'>{children}</div>
 		</div>
 	)
@@ -130,7 +120,7 @@ export default function SessionPage() {
 	const remaining = now === null ? null : endMs - now
 	const tone: SessionTone = remaining === null ? 'ok' : sessionTone(remaining)
 	const overtime = tone === 'danger'
-	const progress = now === null ? 0 : sessionProgress(startMs, endMs, now)
+	const ratio = now === null ? 1 : sessionProgressRatio(startMs, endMs, now)
 
 	// Billed by the hour from entry, so it only matches estimatedTotal while
 	// the car sits inside its booked duration.
@@ -164,73 +154,40 @@ export default function SessionPage() {
 							) : undefined
 						}
 					>
-						<p className='max-w-full truncate text-[15px] font-semibold text-ink'>
+						<p className='max-w-full truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
 							{parking.name}
 						</p>
 						{meta && (
-							<span className='mt-0.5 rounded-chip bg-surface-2 px-2 font-mono text-[13px] font-semibold text-ink-2'>
+							<span className='mt-0.5 rounded-chip bg-surface-2 px-2 font-mono text-[12px] font-medium text-ink-2 tabular'>
 								{meta.bay}
 							</span>
 						)}
 					</BookingTopBar>
 
-					<div className='space-y-3 px-4 pt-2'>
+					<div className='space-y-5 px-4 pt-2'>
 						{/* The timer: solid, big, and calm — it never flashes. */}
-						<Card variant='bare' className='p-6 text-center'>
-							<StatusPill
+						<Card variant='bare' className='p-5 text-center'>
+							<SessionTimerRing
+								remainingMs={remaining}
+								ratio={ratio}
 								tone={tone}
-								className='mx-auto'
-							>
-								<span
-									className={cn(
-										'size-1.5 rounded-full',
-										TONE_FILL[tone],
-										!overtime && 'animate-pulse',
-									)}
-								/>
-								{overtime ? 'Vaqt tugadi' : 'Faol sessiya'}
-							</StatusPill>
+								endMs={endMs}
+							/>
 
-							<p className='mt-5 text-[13px] text-ink-2'>
-								{overtime ? 'Ortiqcha vaqt' : 'Qolgan vaqt'}
-							</p>
-							<p
-								role='timer'
-								className={cn(
-									'mt-1 text-[44px] font-bold leading-none tracking-tight tabular transition-colors duration-500',
-									remaining === null ? 'text-ink-3' : TONE_TEXT[tone],
-								)}
-							>
-								{remaining === null
-									? '––:––:––'
-									: formatDuration(Math.abs(remaining))}
-							</p>
-
-							<div
-								aria-hidden='true'
-								className='mx-auto mt-5 h-1.5 w-full overflow-hidden rounded-full bg-surface-2'
-							>
-								<div
-									className={cn(
-										'h-full rounded-full transition-[width,background-color] duration-500',
-										TONE_FILL[tone],
-									)}
-									style={{ width: `${Math.round(progress * 100)}%` }}
-								/>
-							</div>
-							<div className='mt-2 flex items-center justify-between text-[13px] text-ink-2 tabular'>
+							<div className='mt-3 flex items-center justify-between text-[13px] text-ink-2 tabular'>
 								<span>Kirish {formatTime(startMs)}</span>
-								<span>Tugash {formatTime(endMs)}</span>
+								<span>
+									Joriy hisob{' '}
+									<strong className='font-semibold text-ink'>
+										{formatUZS(runningTotal)}
+									</strong>
+								</span>
 							</div>
-							<p className='mt-3 text-[15px] text-ink tabular'>
-								<span className='text-ink-2'>Joriy hisob </span>
-								<span className='font-semibold'>{formatUZS(runningTotal)}</span>
-							</p>
 
 							{nudge && (
 								<p
 									className={cn(
-										'mt-4 rounded-[12px] px-3 py-2.5 text-[13px] font-medium',
+										'mt-3 rounded-[12px] px-3 py-2 text-[13px] font-medium',
 										TONE_BANNER[tone],
 									)}
 								>
@@ -241,32 +198,34 @@ export default function SessionPage() {
 							)}
 						</Card>
 
-						<div className='grid grid-cols-2 gap-3'>
+						<div className='grid grid-cols-2 gap-2.5'>
 							<Button
 								variant={nudge ? 'primary' : 'secondary'}
 								size='lg'
-								className='flex-col gap-0! leading-tight'
+								className='min-h-[58px] flex-col gap-0.5! py-2.5 leading-tight'
 								onClick={() => {
 									extendReservation(reservation.id, 1)
 									toast.show('Vaqt 1 soatga uzaytirildi')
 								}}
 							>
-								<span>+1 soat uzaytirish</span>
-								<span className='text-[12px] font-medium opacity-80'>
+								<span className='font-semibold'>+1 soat</span>
+								<span className='text-[12px] font-medium opacity-85 tabular'>
 									+{formatUZS(reservation.pricePerHour)}
 								</span>
 							</Button>
 							<Button
 								variant='outline'
 								size='lg'
+								className='min-h-[58px]'
 								onClick={() => setShowQr(true)}
 							>
-								<QrCode className='size-[18px]' /> Chiqish QR kodi
+								<QrCode className='size-[18px] shrink-0' strokeWidth={1.9} /> Chiqish QR kodi
 							</Button>
 						</div>
 
-						<Card variant='bare' className='px-5'>
+						<Card variant='bare'>
 							<InsetRows
+								className='px-4'
 								rows={[
 									{
 										label: 'Joy / Qavat',
@@ -275,7 +234,7 @@ export default function SessionPage() {
 									},
 									{
 										label: 'Mashina raqami',
-										value: <PlateBadge plate={reservation.vehiclePlate} />,
+										value: <UzLicensePlate plate={reservation.vehiclePlate} size='sm' />,
 									},
 									{
 										label: 'Soatlik tarif',

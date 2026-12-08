@@ -173,30 +173,74 @@ export function CityMap({
 				`${object.title}${object.tag ? `, ${object.tag}` : ''}`,
 			)
 			outer.title = object.title
+			const isFull = object.availableSpaces === 0
 			outer.style.cssText = `
         padding: 0; margin: 0; border: 0; background: transparent;
         cursor: pointer; display: flex; flex-direction: column;
-        align-items: center; gap: 3px;
-        z-index: ${selected ? '30' : '1'};
+        align-items: center; justify-content: center; gap: 3px;
+        min-width: 44px; min-height: 44px;
+        z-index: ${selected ? '30' : isFull ? '1' : '2'};
       `
 
 			if (pinStyle === 'pill' && object.pill) {
 				const pill = document.createElement('span')
 				pill.className = 'citygo-map-pin-bubble'
-				pill.textContent = object.pill
-				pill.style.cssText = `
-          display: inline-flex; align-items: center; height: 28px; padding: 0 10px;
-          border-radius: 14px; border: 2px solid #ffffff; background: ${object.color};
-          color: #ffffff; font: 700 12px/1 var(--font-sans); white-space: nowrap;
-          font-variant-numeric: tabular-nums; box-sizing: border-box; pointer-events: none;
-          transform-origin: 50% 100%;
-          transform: scale(${selected ? 1.14 : 1});
-          box-shadow: ${
-						selected
-							? `0 0 0 4px ${object.color}38, 0 8px 22px rgba(15,23,42,.34)`
-							: '0 4px 12px rgba(15,23,42,.26)'
-					};
-        `
+				const spaces = object.availableSpaces
+				const labelText = selected
+					? spaces !== undefined
+						? spaces > 0
+							? `${object.pill} · ${spaces}`
+							: `${object.pill} · To‘la`
+						: object.pill
+					: object.pill
+
+				if (selected) {
+					pill.style.cssText = `
+            position: relative; display: inline-flex; align-items: center; gap: 5px;
+            height: 30px; padding: 0 11px; border-radius: 15px;
+            border: 1.5px solid #ffffff; background: var(--ink-primary); color: var(--ink-inverse);
+            font: 700 12px/1 var(--font-sans); white-space: nowrap;
+            font-variant-numeric: tabular-nums; box-sizing: border-box; pointer-events: none;
+            transform-origin: 50% 100%; transform: scale(1.05);
+            box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.24), var(--shadow-pin);
+          `
+					const dot = document.createElement('span')
+					dot.style.cssText = `width: 6px; height: 6px; border-radius: 999px; background: ${object.color}; flex-shrink: 0;`
+					pill.appendChild(dot)
+					pill.appendChild(document.createTextNode(labelText))
+
+					const tail = document.createElement('span')
+					tail.style.cssText = `
+            position: absolute; bottom: -4px; left: 50%; width: 7px; height: 7px;
+            background: var(--ink-primary); transform: translateX(-50%) rotate(45deg);
+            border-right: 1px solid #ffffff; border-bottom: 1px solid #ffffff;
+          `
+					pill.appendChild(tail)
+				} else if (isFull) {
+					pill.style.cssText = `
+            display: inline-flex; align-items: center; height: 24px; padding: 0 8px;
+            border-radius: 12px; border: 1px solid var(--border-hairline);
+            background: color-mix(in srgb, var(--bg-surface-secondary) 92%, transparent);
+            color: var(--ink-tertiary); font: 600 11px/1 var(--font-sans); white-space: nowrap;
+            font-variant-numeric: tabular-nums; box-sizing: border-box; pointer-events: none;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+          `
+					pill.textContent = labelText
+				} else {
+					pill.style.cssText = `
+            display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 9px;
+            border-radius: 14px; border: 1px solid var(--border-hairline);
+            background: var(--bg-surface); color: var(--ink-primary);
+            font: 600 12px/1 var(--font-sans); white-space: nowrap;
+            font-variant-numeric: tabular-nums; box-sizing: border-box; pointer-events: none;
+            box-shadow: var(--shadow-pin);
+          `
+					const dot = document.createElement('span')
+					dot.style.cssText = `width: 6px; height: 6px; border-radius: 999px; background: ${object.color}; flex-shrink: 0;`
+					pill.appendChild(dot)
+					pill.appendChild(document.createTextNode(labelText))
+				}
+
 				outer.appendChild(pill)
 				outer.addEventListener('click', event => {
 					event.preventDefault()
@@ -208,7 +252,7 @@ export function CityMap({
 					new mapgl.HtmlMarker(map, {
 						coordinates: [object.lng, object.lat],
 						html: outer,
-						anchor: [Math.round((object.pill.length * 7 + 24) / 2), 28],
+						anchor: [Math.round((labelText.length * 7 + 28) / 2), 34],
 					}),
 				)
 				continue
@@ -235,7 +279,7 @@ export function CityMap({
 				const tag = document.createElement('span')
 				tag.textContent = object.tag
 				tag.style.cssText = `
-          background: #ffffff; color: #0f172a;
+          background: var(--bg-surface); color: var(--ink-primary);
           font: 700 10px/1 var(--font-sans);
           padding: 3px 6px; border-radius: 7px; white-space: nowrap;
           box-shadow: 0 2px 8px rgba(15,23,42,.2); pointer-events: none;
@@ -280,7 +324,7 @@ export function CityMap({
 
 		fitted.current = frameKey
 		map.invalidateSize()
-		const padding = { top: 56, left: 56, right: 56, bottom: bottomPadding }
+		const padding = { top: 112, left: 56, right: 56, bottom: bottomPadding }
 		if (frame.kind === 'point') {
 			map.setPadding(padding)
 			map.setCenter([frame.center.lng, frame.center.lat])
@@ -324,14 +368,14 @@ export function CityMap({
 		}
 		if (objects.length === 1) {
 			const [object] = objects
-			map.setPadding({ top: 56, left: 56, right: 56, bottom: bottomPadding })
+			map.setPadding({ top: 112, left: 56, right: 56, bottom: bottomPadding })
 			map.setCenter([object.lng, object.lat])
 			map.setZoom(14.5)
 			return
 		}
 
 		map.fitBounds(boundsOf(objects), {
-			padding: { top: 56, left: 56, right: 56, bottom: bottomPadding },
+			padding: { top: 112, left: 56, right: 56, bottom: bottomPadding },
 			maxZoom: 14.5,
 			animation: { duration: 0 },
 		})
@@ -451,7 +495,7 @@ export function CityMap({
 				}
 
 				map.fitBounds(boundsOf(list), {
-					padding: { top: 60, left: 60, right: 60, bottom: bottomPadding },
+					padding: { top: 112, left: 60, right: 60, bottom: bottomPadding },
 					maxZoom: 15,
 					animation: { duration: 550 },
 				})

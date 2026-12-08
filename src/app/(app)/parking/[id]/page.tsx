@@ -19,6 +19,7 @@ import { HorizontalRail } from '@/components/ui/horizontal-rail'
 import { LiquidGlass } from '@/components/ui/liquid-glass'
 import { useRefreshSignal } from '@/components/ui/pull-to-refresh'
 import { Toast } from '@/components/ui/toast'
+import { UzLicensePlate } from '@/components/ui/uz-license-plate'
 import { useApp } from '@/context/app-context'
 import { PARKINGS, getParking } from '@/data/parkings'
 import { useBookingMeta } from '@/hooks/use-booking-meta'
@@ -47,7 +48,7 @@ import {
 	PARKING_ARRIVAL_SLOTS,
 	PARKING_NOW_SLOT,
 } from '@/lib/parking-time'
-import { displayUzbekPlate, formatUzbekPlate, normalizeUzbekPlate } from '@/lib/plate'
+import { formatUzbekPlate, normalizeUzbekPlate } from '@/lib/plate'
 import {
 	findLiveReservationForParking,
 	findOverlappingReservation,
@@ -94,7 +95,9 @@ export default function ParkingBookingPage() {
 
 function SectionTitle({ children }: { children: string }) {
 	return (
-		<h2 className='px-1 pb-2 text-[13px] font-medium text-ink-2'>{children}</h2>
+		<h2 className='px-1 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
+			{children}
+		</h2>
 	)
 }
 
@@ -248,11 +251,11 @@ function BookingScreen({ base }: { base: Parking }) {
 	const editingPlate = plateEditing || !hasPlate
 
 	return (
-		<div className='-mx-5 -mt-6 min-h-dvh bg-canvas pb-28'>
+		<div className='-mx-4 -mt-5 min-h-dvh bg-canvas pb-[calc(112px+env(safe-area-inset-bottom))]'>
 			<div className='mx-auto w-full max-w-md'>
 				{/* Floating chrome: the only glass on this screen besides the booking
 				    bar. Everything the customer reads sits on solid cards. */}
-				<div className='sticky top-0 z-20 flex items-center gap-3 px-4 pb-2 pt-[calc(10px+env(safe-area-inset-top))]'>
+				<div className='sticky top-0 z-20 grid grid-cols-[44px_1fr_44px] items-center gap-2 border-b border-hairline/60 bg-canvas/80 px-4 pb-2 pt-[calc(10px+env(safe-area-inset-top))] backdrop-blur-md'>
 					<Button
 						variant='glass'
 						radius={999}
@@ -260,10 +263,10 @@ function BookingScreen({ base }: { base: Parking }) {
 						className='size-11 shrink-0 px-0'
 						onClick={() => router.back()}
 					>
-						<ChevronLeft className='size-5' />
+						<ChevronLeft className='size-5 shrink-0' strokeWidth={1.75} />
 					</Button>
 
-					<div className='glass-panel flex h-9 min-w-0 flex-1 items-center justify-center rounded-full px-4'>
+					<div className='glass-panel flex h-9 min-w-0 items-center justify-center rounded-full px-4'>
 						<p className='truncate text-[13px] font-medium text-ink-2'>
 							{parking.name}
 						</p>
@@ -276,7 +279,7 @@ function BookingScreen({ base }: { base: Parking }) {
 						className='size-11 shrink-0 px-0'
 						onClick={() => router.push(`/map?parkingId=${parking.id}`)}
 					>
-						<Navigation className='size-[18px]' />
+						<Navigation className='size-[18px] shrink-0' strokeWidth={1.9} />
 					</Button>
 				</div>
 
@@ -368,16 +371,17 @@ function BookingScreen({ base }: { base: Parking }) {
 						disabled={full}
 						className={cn('m-0 min-w-0 space-y-5 border-0 p-0', full && 'opacity-50')}
 					>
-						<section>
+						<section className='space-y-2'>
 							<SectionTitle>Sana va boshlanish vaqti</SectionTitle>
 							<Card>
-								<HorizontalRail className='gap-2'>
+								<HorizontalRail className='-mx-4 w-[calc(100%+2rem)]! gap-1.5! px-4'>
 									{draft.days.map(day => (
 										<Chip
 											key={day.key}
 											active={draft.dayKey === day.key}
 											aria-pressed={draft.dayKey === day.key}
 											onClick={() => setDay(day.key)}
+											className='px-3'
 										>
 											{day.label}
 										</Chip>
@@ -415,7 +419,7 @@ function BookingScreen({ base }: { base: Parking }) {
 							</Card>
 						</section>
 
-						<section>
+						<section className='space-y-2'>
 							<SectionTitle>Davomiylik</SectionTitle>
 							<Card>
 								<div className='grid grid-cols-3 gap-2'>
@@ -439,7 +443,7 @@ function BookingScreen({ base }: { base: Parking }) {
 							</Card>
 						</section>
 
-						<section>
+						<section className='space-y-2'>
 							<SectionTitle>Joy</SectionTitle>
 							<Card>
 								<BookingBayPicker
@@ -455,7 +459,7 @@ function BookingScreen({ base }: { base: Parking }) {
 						</section>
 					</fieldset>
 
-					<section>
+					<section className='space-y-2'>
 						<SectionTitle>Mashina raqami</SectionTitle>
 						<Card>
 							{editingPlate ? (
@@ -482,9 +486,7 @@ function BookingScreen({ base }: { base: Parking }) {
 								</div>
 							) : (
 								<div className='flex items-center justify-between gap-3'>
-									<span className='rounded-md border-[1.5px] border-ink px-3 py-1.5 font-mono text-[17px] font-bold uppercase tracking-wider text-ink tabular'>
-										{displayUzbekPlate(plate)}
-									</span>
+									<UzLicensePlate plate={plate} size='sm' />
 									<Button
 										variant='secondary'
 										size='sm'
@@ -529,24 +531,26 @@ function BookingScreen({ base }: { base: Parking }) {
 						</div>
 					)}
 
-					<Card className='p-0'>
+					<Card variant='bare'>
 						<button
 							type='button'
 							aria-expanded={infoOpen}
 							onClick={() => setInfoOpen(open => !open)}
-							className='flex min-h-11 w-full items-center justify-between px-3.5 py-3 text-left'
+							className='flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left'
 						>
-							<span className='text-[15px] font-medium text-ink'>Ko‘proq ma’lumot</span>
+							<span className='text-[15px] leading-[1.3] font-semibold text-ink'>
+								Ko‘proq ma’lumot
+							</span>
 							<ChevronDown
 								className={cn(
-									'size-5 text-ink-3 transition-transform',
+									'size-5 shrink-0 text-ink-3 transition-transform',
 									infoOpen && 'rotate-180',
 								)}
 							/>
 						</button>
 
 						{infoOpen && (
-							<div className='space-y-4 border-t-[0.5px] border-hairline px-3.5 py-3.5'>
+							<div className='space-y-4 border-t-[0.5px] border-hairline px-4 py-4'>
 								<div>
 									<p className='text-[13px] font-medium text-ink-2'>Kirish va chiqish</p>
 									<p className='mt-1 text-[14px] leading-5 text-ink'>

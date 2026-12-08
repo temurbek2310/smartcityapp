@@ -11,12 +11,13 @@ import {
 	TopBarAction,
 } from '@/components/booking/booking-top-bar'
 import { InsetRows } from '@/components/booking/inset-rows'
-import { PlateBadge } from '@/components/booking/plate-badge'
 import { QrTile } from '@/components/booking/qr-tile'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { StatusPill } from '@/components/ui/chip'
+import { TicketPerforation } from '@/components/ui/ticket-perforation'
+import { UzLicensePlate } from '@/components/ui/uz-license-plate'
 import { useApp } from '@/context/app-context'
 import { getParking } from '@/data/parkings'
 import { useBookingMeta } from '@/hooks/use-booking-meta'
@@ -68,7 +69,7 @@ export default function ReservationPage() {
 	if (!reservation || !parking) return <BookingNotFound />
 
 	const frame = (children: ReactNode) => (
-		<div className='-mx-5 -mt-6 min-h-dvh bg-canvas pb-44'>
+		<div className='-mx-4 -mt-5 min-h-dvh bg-canvas pb-[calc(144px+env(safe-area-inset-bottom))]'>
 			<div className='mx-auto w-full max-w-md'>{children}</div>
 		</div>
 	)
@@ -97,8 +98,10 @@ export default function ReservationPage() {
 				{frame(
 					<>
 						<BookingTopBar onBack={() => router.push('/parking')}>
-							<p className='text-[15px] font-semibold text-ink'>Bron</p>
-							<p className='font-mono text-[13px] text-ink-2'>{reference.value}</p>
+							<p className='max-w-full truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
+								Bron
+							</p>
+							<p className='font-mono text-[13px] text-ink-2 tabular'>{reference.value}</p>
 						</BookingTopBar>
 
 						<div className='px-4 pt-2'>
@@ -178,14 +181,16 @@ export default function ReservationPage() {
 							) : undefined
 						}
 					>
-						<p className='text-[15px] font-semibold text-ink'>Bron</p>
-						<p className='font-mono text-[13px] text-ink-2'>{reference.value}</p>
+						<p className='max-w-full truncate text-[17px] leading-[1.25] font-semibold tracking-[-0.01em] text-ink'>
+							Bron
+						</p>
+						<p className='font-mono text-[13px] text-ink-2 tabular'>{reference.value}</p>
 					</BookingTopBar>
 
-					<div className='space-y-3 px-4 pt-2'>
+					<div className='space-y-5 px-4 pt-2'>
 						{/* The pass: solid, so nothing behind it can lower the QR's contrast. */}
 						<Card variant='bare'>
-							<div className='p-5 pb-4'>
+							<div className='p-5'>
 								<div className='flex items-start justify-between gap-3'>
 									<div className='min-w-0'>
 										<h1 className='text-[20px] font-semibold leading-6 tracking-tight text-ink'>
@@ -214,12 +219,18 @@ export default function ReservationPage() {
 								)}
 							</div>
 
+							<TicketPerforation />
+
 							<InsetRows
-								className='border-t border-hairline px-5'
+								className='px-4'
 								rows={[
 									{
 										label: 'Sana va vaqt',
-										value: `${formatDateTime(reservation.startAt)} – ${formatTime(reservation.endAt)}`,
+										value: (
+											<span className='whitespace-nowrap text-[14px]'>
+												{`${formatDateTime(reservation.startAt)} – ${formatTime(reservation.endAt)}`}
+											</span>
+										),
 									},
 									{
 										label: 'Davomiylik',
@@ -232,7 +243,7 @@ export default function ReservationPage() {
 									},
 									{
 										label: 'Mashina raqami',
-										value: <PlateBadge plate={reservation.vehiclePlate} />,
+										value: <UzLicensePlate plate={reservation.vehiclePlate} size='sm' />,
 									},
 									{
 										label: 'Hisoblangan summa',

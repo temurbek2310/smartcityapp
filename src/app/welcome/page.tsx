@@ -121,7 +121,7 @@ function WelcomeView() {
 
 	if (!onboardingDone) {
 		return (
-			<div className='min-h-dvh bg-ink px-6 py-8 text-white'>
+			<div className='min-h-dvh bg-[#111113] px-4 py-8 text-white'>
 				<div className='mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col'>
 					<div className='flex items-center gap-3'>
 						<SmartCityLogo className='size-11 border border-white/10' />
@@ -134,7 +134,7 @@ function WelcomeView() {
 						<p className='mt-8 text-[11px] font-bold uppercase tracking-[.2em] text-brand-100'>
 							V1 · Toshkent
 						</p>
-						<h1 className='mt-3 text-[34px] font-black leading-[1.1] tracking-[-0.02em]'>
+						<h1 className='mt-3 text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-balance'>
 							{current.title}
 						</h1>
 						<p className='mt-4 max-w-sm text-[15px] leading-7 text-white/70'>
@@ -155,7 +155,7 @@ function WelcomeView() {
 								? setSlide(slide + 1)
 								: completeOnboarding()
 						}
-						className='mt-6 h-14 rounded-xl bg-white text-[15px] font-[650] text-ink'
+						className='mt-6 h-14 rounded-button bg-white text-[15px] font-semibold text-[#111113]'
 					>
 						{slide < slides.length - 1 ? 'Keyingi' : 'Boshlash'}
 					</button>
@@ -237,23 +237,25 @@ function WelcomeView() {
 	}
 
 	return (
-		<div className='min-h-dvh bg-canvas px-5 py-8'>
+		<div className='min-h-dvh bg-canvas px-4 py-8'>
 			<div className='mx-auto max-w-md'>
 				<div className='flex items-center gap-3'>
 					<SmartCityLogo className='size-11 border border-ink/10' />
 					<div>
-						<strong className='block'>SmartCity</strong>
-						<span className='text-[11.5px] text-ink-3'>Demo authentication</span>
+						<strong className='block text-[15px] font-semibold text-ink'>SmartCity</strong>
+						<span className='text-[12px] text-ink-3'>Demo authentication</span>
 					</div>
 				</div>
 				<section className='mt-10 rounded-card-xl bg-card p-6 shadow-card'>
 					<div className='grid size-12 place-items-center rounded-card bg-brand-50 text-brand'>
 						<Smartphone className='size-6' />
 					</div>
-					<p className='mt-6 text-[11px] font-bold uppercase tracking-[.16em] text-ink-3'>
+					<p className='mt-6 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
 						{title}
 					</p>
-					<h1 className='mt-2 text-[28px] font-black tracking-[-0.02em] text-ink'>Kirish</h1>
+					<h1 className='mt-2 text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-ink'>
+						Kirish
+					</h1>
 
 					{step === 'phone' && (
 						<form
@@ -267,8 +269,8 @@ function WelcomeView() {
 								Telefon
 							</label>
 
-							<div className='mt-2 flex h-14 items-center rounded-card border border-line bg-white transition focus-within:border-brand'>
-								<div className='flex h-full items-center border-r border-line px-4 text-[17px] font-semibold text-ink'>
+							<div className='mt-2 flex h-14 items-center rounded-card border border-hairline-strong bg-surface-2 transition focus-within:border-accent'>
+								<div className='flex h-full items-center border-r border-hairline px-4 text-[17px] font-semibold text-ink tabular'>
 									+998
 								</div>
 
@@ -285,7 +287,7 @@ function WelcomeView() {
 										setPhoneDigits(digits)
 										setError('')
 									}}
-									className='h-full min-w-0 flex-1 bg-transparent px-4 text-[17px] font-medium tracking-wide text-ink outline-none'
+									className='h-full min-w-0 flex-1 bg-transparent px-4 text-[17px] font-medium tracking-wide text-ink outline-none tabular'
 									placeholder='90 123 45 67'
 								/>
 							</div>

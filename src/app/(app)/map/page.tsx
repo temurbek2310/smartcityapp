@@ -234,12 +234,13 @@ function MapWorkspace({ onUrlSync }: { onUrlSync: (query: string) => void }) {
 				variant='glass'
 				radius={999}
 				aria-label='Joylashuvim'
-				className='w-11 px-0! shadow-float'
+				className='size-11 shrink-0 px-0 shadow-float'
 				onClick={locate}
 			>
 				<LocateFixed
+					strokeWidth={1.75}
 					className={cn(
-						'size-5 text-accent',
+						'size-5 shrink-0 text-accent',
 						status === 'loading' && 'citygo-refresh-spinner is-refreshing',
 					)}
 				/>
@@ -249,10 +250,10 @@ function MapWorkspace({ onUrlSync }: { onUrlSync: (query: string) => void }) {
 					variant='glass'
 					radius={999}
 					aria-label='Marshrutni tozalash'
-					className='w-11 px-0! shadow-float'
+					className='size-11 shrink-0 px-0 shadow-float'
 					onClick={() => dispatch({ type: 'clear-route' })}
 				>
-					<X className='size-5 text-ink-2' />
+					<X className='size-5 shrink-0 text-ink-2' strokeWidth={1.75} />
 				</Button>
 			)}
 		</>
@@ -314,6 +315,8 @@ function MapWorkspace({ onUrlSync }: { onUrlSync: (query: string) => void }) {
 						onFilter={filter => dispatch({ type: 'set-filter', filter })}
 						selectedId={state.selectedParkingId}
 						onSelect={id => dispatch({ type: 'select-parking', id })}
+						peeking={state.detent === 'peek'}
+						onExpand={() => setDetent('half')}
 					/>
 				)}
 
@@ -351,6 +354,7 @@ function MapWorkspace({ onUrlSync }: { onUrlSync: (query: string) => void }) {
 						query={state.query}
 						currentLocationLabel={currentLocationLabel(location)}
 						onPick={id => dispatch({ type: 'pick-destination', destinationId: id })}
+						onClearQuery={() => dispatch({ type: 'set-query', query: '' })}
 					/>
 				)}
 			</BottomSheet>

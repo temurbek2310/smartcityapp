@@ -38,7 +38,7 @@ export function CarRouteStatus({
 								onClick={() => onSelect(index)}
 							>
 								{index === 0 ? 'Asosiy' : `${index}-muqobil`}
-								<span className='font-mono text-[12px] opacity-80'>
+								<span className='font-mono text-[12px] opacity-80 tabular'>
 									{routeMinutesFromSeconds(variant.durationSeconds)} daq ·{' '}
 									{formatDistance(routeKmFromMeters(variant.distanceMeters))}
 								</span>
@@ -50,20 +50,20 @@ export function CarRouteStatus({
 
 			{maneuvers.length > 0 && (
 				<Card>
-					<p className='text-[11px] font-bold uppercase tracking-[.14em] text-ink-3'>
+					<p className='px-1 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
 						Yo‘nalish
 					</p>
 					<ol className='mt-1'>
 						{maneuvers.map((maneuver, index) => (
 							<li
 								key={index}
-								className='flex items-baseline justify-between gap-3 border-t border-line py-2.5 first:border-t-0'
+								className='flex items-baseline justify-between gap-3 border-t border-hairline py-2.5 first:border-t-0'
 							>
-								<span className='min-w-0 text-[13.5px] text-ink'>
+								<span className='min-w-0 text-[13px] leading-[1.35] text-ink'>
 									{maneuver.instruction}
 								</span>
 								{maneuver.distanceMeters > 0 && (
-									<span className='shrink-0 font-mono text-[12px] text-ink-3'>
+									<span className='shrink-0 font-mono text-[12px] text-ink-3 tabular'>
 										{formatDistance(routeKmFromMeters(maneuver.distanceMeters))}
 									</span>
 								)}

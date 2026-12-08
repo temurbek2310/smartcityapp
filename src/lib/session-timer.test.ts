@@ -76,7 +76,7 @@ describe('parkedMinutes', () => {
 	})
 })
 
-describe('stayLabel', () => {
+	describe('stayLabel', () => {
 	it.each([
 		[135, '2 soat 15 daqiqa'],
 		[45, '45 daqiqa'],
@@ -86,5 +86,20 @@ describe('stayLabel', () => {
 		[-5, '1 daqiqadan kam'],
 	])('prints %d minutes as «%s»', (minutes, label) => {
 		expect(stayLabel(minutes)).toBe(label)
+	})
+})
+
+import { sessionProgressRatio } from '@/lib/session-timer'
+
+describe('sessionProgressRatio', () => {
+	it('starts at 1, depletes linearly, and clamps to [0, 1]', () => {
+		const start = 1_000_000
+		const end = start + 3_600_000
+		expect(sessionProgressRatio(start, end, start - 500)).toBe(1)
+		expect(sessionProgressRatio(start, end, start)).toBe(1)
+		expect(sessionProgressRatio(start, end, start + 1_800_000)).toBe(0.5)
+		expect(sessionProgressRatio(start, end, end)).toBe(0)
+		expect(sessionProgressRatio(start, end, end + 60_000)).toBe(0)
+		expect(sessionProgressRatio(end, start, start)).toBe(0)
 	})
 })

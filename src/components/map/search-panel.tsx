@@ -1,5 +1,8 @@
 'use client'
 
+import { SearchX } from 'lucide-react'
+
+import { EmptyState } from '@/components/ui/empty-state'
 import { destinationOptions } from '@/lib/route-endpoints'
 
 // Search mode's list: the saved landmarks while nothing is typed, then — as
@@ -9,10 +12,12 @@ export function SearchPanel({
 	query,
 	currentLocationLabel,
 	onPick,
+	onClearQuery,
 }: {
 	query: string
 	currentLocationLabel: string
 	onPick: (id: string) => void
+	onClearQuery?: () => void
 }) {
 	const options = destinationOptions({
 		query,
@@ -22,14 +27,19 @@ export function SearchPanel({
 	})
 
 	return (
-		<div className='pb-1'>
-			<h3 className='pb-2 text-[13px] font-semibold uppercase tracking-wide text-ink-3'>
+		<div className='space-y-2 pb-1'>
+			<h3 className='px-1 text-[12px] leading-[1.3] font-semibold uppercase tracking-[0.04em] text-ink-3'>
 				{query.trim() ? 'Natijalar' : 'Mashhur joylar'}
 			</h3>
 			{options.length === 0 ? (
-				<p className='rounded-card bg-surface-2 p-4 text-center text-[13.5px] text-ink-2'>
-					Hech narsa topilmadi
-				</p>
+				<EmptyState
+					compact
+					icon={SearchX}
+					title='Hech narsa topilmadi'
+					text='Boshqa manzil yoki parking nomini kiriting.'
+					onAction={onClearQuery}
+					action='Qidiruvni tozalash'
+				/>
 			) : (
 				<ul className='divide-y divide-hairline'>
 					{options.map(option => {
@@ -39,17 +49,17 @@ export function SearchPanel({
 								<button
 									type='button'
 									onClick={() => onPick(option.id)}
-									className='flex min-h-[56px] w-full items-center gap-3 py-2 text-left'
+									className='flex min-h-[56px] w-full items-center gap-3 py-2.5 text-left'
 								>
 									<span className='grid size-10 shrink-0 place-items-center rounded-control bg-surface-2 text-ink-2'>
 										<Icon className='size-5' />
 									</span>
 									<span className='min-w-0 flex-1'>
-										<span className='block truncate text-[15px] font-semibold text-ink'>
+										<span className='block truncate text-[15px] leading-[1.3] font-semibold text-ink'>
 											{option.title}
 										</span>
 										{option.subtitle && (
-											<span className='block truncate text-[12.5px] text-ink-2'>
+											<span className='mt-0.5 block truncate text-[13px] leading-[1.35] text-ink-2'>
 												{option.subtitle}
 											</span>
 										)}

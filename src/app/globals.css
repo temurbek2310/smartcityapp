@@ -101,6 +101,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   /* Surfaces */
   --bg-canvas: #F2F2F7;
   --bg-surface: #FFFFFF;
@@ -135,6 +136,10 @@
   --sheet-full: 88dvh;
   --sheet-grabber-color: rgba(60, 60, 67, 0.3);
   --ease-ios-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-ios-spring: cubic-bezier(0.32, 1.18, 0.56, 1);
+  --ease-ios-decel: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-specular: rgba(255, 255, 255, 0.65);
+  --glass-scrim: rgba(255, 255, 255, 0.14);
 
   /* Floating bottom dock: 60px tall, 12px off the edge. --dock-clearance is
    * how much room a map sheet leaves above the screen's bottom so its peek
@@ -148,6 +153,20 @@
 }
 
 .dark {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #F5F5F7;
+  --color-card: #1C1C1E;
+  --color-card-2: #2C2C2E;
+  --color-line: rgba(245, 245, 247, 0.10);
+  --color-line-2: rgba(245, 245, 247, 0.18);
+  --color-brand-50: rgba(108, 71, 224, 0.18);
+  --color-brand-100: rgba(108, 71, 224, 0.28);
+  --color-ok-bg: rgba(48, 209, 88, 0.16);
+  --color-warn-bg: rgba(255, 159, 10, 0.16);
+  --color-bad-bg: rgba(255, 69, 58, 0.16);
+  --color-info-bg: rgba(10, 132, 255, 0.16);
+
   --bg-canvas: #000000;
   --bg-surface: #1C1C1E;
   --bg-surface-secondary: #2C2C2E;
@@ -173,6 +192,8 @@
   --status-full-soft: rgba(255, 69, 58, 0.16);
 
   --sheet-grabber-color: rgba(235, 235, 245, 0.3);
+  --glass-specular: rgba(255, 255, 255, 0.16);
+  --glass-scrim: rgba(0, 0, 0, 0.18);
   --shadow-float: 0 8px 24px rgb(0 0 0 / .5), 0 1px 3px rgb(0 0 0 / .4);
   --shadow-sheet: 0 -8px 32px rgb(0 0 0 / .55), 0 -1px 2px rgb(0 0 0 / .4);
   --shadow-pin: 0 3px 8px rgb(0 0 0 / .6), 0 1px 2px rgb(0 0 0 / .45);
@@ -183,10 +204,11 @@
  * this on SSR, in browsers without SVG-in-backdrop-filter, and whenever the
  * user asks for reduced motion / transparency. */
 .glass-panel {
-  background: var(--bg-glass);
+  background: linear-gradient(to bottom, var(--glass-scrim), transparent), var(--bg-glass);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   border: 0.5px solid var(--border-hairline);
+  box-shadow: inset 0 1px 0 0 var(--glass-specular), var(--shadow-float);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-panel { background: var(--bg-glass-heavy); }
@@ -326,8 +348,41 @@ button, a { touch-action: manipulation; }
   100% { transform: scale(1.9); opacity: 0; }
 }
 
+@keyframes skeleton-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-surface-secondary);
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: skeleton-sweep 1.35s var(--ease-ios-decel) infinite;
+}
+.dark .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-up, .animate-scrim-in { animation: none; }
+  .skeleton-shimmer::after { animation: none; display: none; }
+  .animate-pulse { animation: none; }
 }
 
 /* the reference design toast (.toast / .toast.on) reproduced 1:1 — same ink background,
@@ -343,7 +398,7 @@ button, a { touch-action: manipulation; }
   left: 16px;
   right: 16px;
   bottom: calc(var(--spacing-nav) + 14px + env(safe-area-inset-bottom, 0px));
-  z-index: 110;
+  z-index: 60;
   margin-inline: auto;
   max-width: 25rem;
   display: flex;
