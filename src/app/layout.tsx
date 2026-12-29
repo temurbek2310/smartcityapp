@@ -27,7 +27,7 @@ const mono = JetBrains_Mono({
 	display: 'swap',
 })
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://smartcityuz.vercel.app'
 
 export const metadata: Metadata = {
 	metadataBase: new URL(siteUrl),
