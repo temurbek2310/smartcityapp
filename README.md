@@ -1,117 +1,72 @@
-# SmartCity v1.0
+<h1 align="center">SmartCity</h1>
 
-A mobile-first smart parking MVP for **Uzbekistan only**, built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zod, MapLibre GL JS and QR generation.
+<p align="center">A mobile city app for Uzbekistan: find and reserve parking, book a table or an appointment, join a queue from your phone and plan a trip. The interface is in Uzbek.</p>
 
-This package is intentionally **zero-config demo mode**: unzip it, install dependencies, and run it without creating API keys or external accounts.
+<p align="center"><b><a href="https://smartcityuz.vercel.app">Open the live site</a></b></p>
 
-## Run
+<p align="center"><a href="https://smartcityuz.vercel.app"><img src="docs/preview.jpg" width="300" alt="SmartCity welcome screen on a phone"></a></p>
 
-Requirements: Node.js 20.9+ and pnpm 10.
+> [!NOTE]
+> This is an MVP that runs on demo data. SMS codes, gate scans, payments and availability are simulated, and nothing is charged. To sign in, enter any 9-digit number after `+998` and use the code `123456`.
+
+## Features
+
+- **Parking:** search, filter and compare car parks on a map, reserve a space, extend the time and get a receipt
+- **QR entry and exit:** each reservation has a QR code, a countdown and a live timer
+- **Bookings:** restaurant tables, cinema tickets and clinic appointments
+- **Queues:** take a place in line at a bank, clinic or public service centre
+- **Transport, news and notifications**
+- **Favourites and booking history**
+- **Installable:** works as an app on the home screen
+
+## Tech stack
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, 2GIS MapGL, Serwist (service worker), Zod and Vitest.
+
+## Run locally
+
+You need Node.js 20.9 or newer and pnpm 10.
 
 ```bash
+git clone https://github.com/temurbek2310/smartcityapp.git
+cd smartcityapp
 pnpm install
+cp .env.example .env.local
 pnpm dev
 ```
 
-Open: http://localhost:3000
+| Variable | What it is for |
+|---|---|
+| `NEXT_PUBLIC_MAPGL_API_KEY` | Draws the 2GIS map |
+| `DGIS_ROUTING_API_KEY` | Directions, used only on the server. It must be a different key |
+| `NEXT_PUBLIC_SITE_URL` | Public address used in link previews (optional) |
 
-If pnpm is not installed:
+Get both 2GIS keys at [dev.2gis.com](https://dev.2gis.com/).
 
-```bash
-npm install -g pnpm@10
-```
+## Scripts
 
-## First login
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Start the development server |
+| `pnpm build` | Build for production |
+| `pnpm test` | Run the tests |
+| `pnpm test:tz` | Run the time zone checks |
+| `pnpm lint` | Check the code |
 
-The authentication flow simulates SMS delivery so the MVP works without an SMS provider.
-
-1. Complete the 3 onboarding screens.
-2. Enter any 9-digit Uzbekistan mobile number after the fixed `+998` prefix, e.g. `90 123 45 67`.
-3. Use demo OTP: **123456**.
-4. Enter your name and vehicle plate.
-
-Your data persists in browser `localStorage` until you reset demo data from Profile.
-
-## MVP flow implemented
-
-- 3-screen onboarding
-- +998 phone login + simulated SMS OTP
-- User profile + vehicle plate
-- Home dashboard
-- Manual GPS button with Tashkent fallback
-- Search by parking/place name
-- Smart map directly under Home search
-- Stable parking pins with live availability numbers
-- Parking Focus quick view when a result or marker is selected
-- Parking detail, pricing, working hours and amenities
-- Favorites
-- Date/time/duration reservation
-- Automatic price calculation
-- Reservation QR + booking ID + countdown
-- Navigation preview, distance and ETA
-- External navigator handoff
-- Simulated entry QR scan
-- Active parking timer
-- +1 hour parking extension
-- 30/10 minute in-app timer reminders while the app is open
-- Exit QR
-- Simulated gate exit and mock payment
-- Payment receipt
-- Booking history filters: Active / Completed / Cancelled
-- Notification center
-- FULL parking demo with alternative parking suggestion
-
-## Uzbekistan-only map scope
-
-The MVP constrains the MapLibre map to an Uzbekistan bounding box. Production builds use browser geolocation when the user taps the GPS button. If GPS is unavailable, denied, times out, or is outside the MVP bounds, the app falls back to central Tashkent.
-
-For this project’s local development environment, GPS is intentionally simulated at Tashkent because the development Windows device has OS location blocked by organization policy. Production builds use real browser GPS.
-
-Map rendering uses MapLibre GL JS with OpenStreetMap raster tiles, so base-map tiles require an internet connection. No map API key is required.
-
-## What is simulated — on purpose
-
-A fully self-contained download cannot genuinely provide external infrastructure. These integration boundaries are simulated in v1:
-
-- **SMS:** fixed OTP `123456` instead of a real SMS gateway.
-- **Parking operator feed:** seeded parking/capacity data instead of live hardware/operator data.
-- **Gate scanner:** buttons simulate entry/exit QR scans.
-- **Road routing:** the in-app map shows a direction preview; the external navigator button can open Google Maps.
-- **Payments:** a mock payment provider creates a receipt without charging real money.
-- **Persistence:** browser localStorage rather than a multi-user production database.
-
-The UI/business flow is structured so those boundaries can later be replaced by real providers.
-
-## Production upgrade path
-
-When moving beyond the self-contained MVP demo:
-
-1. PostgreSQL + PostGIS + Drizzle for shared users, parking inventory and atomic reservations.
-2. Better Auth + a Uzbekistan-capable SMS gateway for real OTP.
-3. Operator/admin service or gate hardware integration for live availability and QR validation.
-4. Production map/geocoding/routing provider.
-5. Uzbekistan payment provider behind a `PaymentService` adapter.
-6. Durable background jobs for reservation expiration and push/SMS reminders.
-7. Playwright/Vitest, monitoring and CI/CD.
-
-## Main routes
+## Project structure
 
 ```text
-/welcome
-/home
-/map  (legacy route redirects to /home)
-/parking/:id
-/reserve/:id
-/reservation/:id
-/navigate/:kind/:id
-/session/:id
-/receipt/:id
-/bookings
-/favorites
-/notifications
-/profile
+src/app/          screens and the directions API
+src/components/   interface components
+src/data/         demo car parks, places, news and transport
+src/lib/          booking, availability, routing and time logic
 ```
 
-## Reset
+## Good to know
 
-Open **Profile → Reset demo data** to restart onboarding and clear reservations/favorites/notifications.
+- Your data stays in the browser. **Profile → Reset demo data** clears it.
+- In development, location is fixed to Tashkent. The production build uses the real GPS.
+
+## Before a real launch
+
+A shared database, a real SMS gateway, live data from parking operators, gate hardware and an Uzbek payment provider would replace the simulated parts.
